@@ -10,6 +10,7 @@ import { useToast } from '../../auth/component/ToastPopup.jsx';
    AUTH POPUP — shown after booking for unauthenticated users
    ───────────────────────────────────────────────────────── */
 function AuthPopup({ onClose, navigate }) {
+  
   const reduxOrders = useSelector((state) => state.order?.orders || state.order?.item || []);
   const reduxItem = useSelector((state) => state.order?.item || null);
   const orderId =
@@ -526,16 +527,7 @@ export default function Booking() {
                 <label className="block text-xs font-bold text-white/60 uppercase tracking-[0.08em]">
                   Select Service
                 </label>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] sm:text-[11px] text-emerald-400 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                    ● {reduxServices.length} Live in Redux
-                  </span>
-                  {activeService?._id && (
-                    <span className="text-[10px] sm:text-[11px] text-cyan-400 font-mono hidden sm:inline">
-                      ID: {activeService._id.slice(0, 6)}...{activeService._id.slice(-4)}
-                    </span>
-                  )}
-                </div>
+        
               </div>
 
               {/* Loading State when Redux is fetching */}
@@ -634,9 +626,7 @@ export default function Booking() {
                         ? activeService.price.amount
                         : activeService.price :"As Per Work"}
                     </div>
-                    <div className="text-[10px] font-mono text-cyan-400/80">
-                      ID: {activeService._id.slice(-6).toUpperCase()}
-                    </div>
+                    
                   </div>
                 </div>
               )}

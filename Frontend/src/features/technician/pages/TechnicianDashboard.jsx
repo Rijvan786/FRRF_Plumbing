@@ -6,11 +6,13 @@ import { useTechnician } from '../hook/useTechnician.jsx';
 import { useLocationSender } from '../hook/useLocationSender.jsx';
 import { useNotification } from '../hook/useNotification.jsx';
 import { markNotificationAccepted, markNotificationRead, dismissNotification } from '../state/technician.slice.jsx';
+import { useToast } from '../../auth/component/ToastPopup.jsx';
 import CentralSkeletonLoader from '../../../App/CentralSkeletonLoader.jsx';
 
 export default function TechnicianDashboard() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { showToast } = useToast();
   const { handleGetME, handleLogout } = useAuth();
   const { handleGetTechnician, handleAcceptJob, handleToggleOnline, handleGetNotifications, handleGetPaymentDetail } = useTechnician();
 
@@ -31,6 +33,19 @@ export default function TechnicianDashboard() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [acceptedMap, setAcceptedMap] = useState({});
   const [filterTab, setFilterTab] = useState('all');
+
+  // Status & Verification Alert Modal State
+  const [modalConfig, setModalConfig] = useState({
+    isOpen: false,
+    type: 'unverified', // 'unverified' | 'not_accepted' | 'already_taken'
+    title: '',
+    subtitle: '',
+    message: '',
+    actionText: '',
+    onAction: null,
+  });
+
+  const closeModal = () => setModalConfig((prev) => ({ ...prev, isOpen: false }));
 
   // Dynamic payment status map fetched using handleGetPaymentDetail()
   const [paymentStatusMap, setPaymentStatusMap] = useState({});
@@ -127,7 +142,13 @@ export default function TechnicianDashboard() {
   const city = reduxTechnician?.permanentAddress?.city || reduxTechnician?.city || '';
   const rating = reduxTechnician?.rating || 0;
   const experienceYears = reduxTechnician?.experienceYears || 0;
-  const isVerifiedTech = reduxTechnician?.isVerifiedTech ?? userObj.verified ?? false;
+  const isVerifiedTech = Boolean(
+    reduxTechnician?.isVerifiedTech ??
+    reduxProfile?.isVerifiedTech ??
+    userObj?.isVerifiedTech ??
+    userObj?.verified ??
+    false
+  );
 
   // Real Status Counts for Section Tabs
   const allCount = reduxNotifications.length;
@@ -178,16 +199,42 @@ export default function TechnicianDashboard() {
   const heroStatus = heroJob ? getResolvedStatus(heroJob) : 'Pending';
   const isHeroActive = heroJob ? ['Accepted', 'Assigned', 'On-the-way', 'Working'].includes(heroStatus) : false;
 
-  // Handle Accept Job
+  // Handle Accept Job with strict verification check & popup
   const onAcceptJobClick = async (jobId) => {
     const targetOrderId = jobId || heroJob?.orderId || currentJobId || newJobOrderId || '';
     if (!targetOrderId) return;
-    const status = heroJob ? getResolvedStatus(heroJob) : 'Pending';
 
-    if (['Accepted', 'Assigned', 'On-the-way', 'Working'].includes(status) || acceptedJob) {
+    // ── 1. Check if Technician is Verified ──
+    if (!isVerifiedTech) {
+      setModalConfig({
+        isOpen: true,
+        type: 'unverified',
+        title: 'Technician Not Verified',
+        subtitle: 'Verification Required',
+        message: 'Your account is not verified yet. Official master technician verification (isVerifiedTech) is required before you can accept customer jobs.',
+        actionText: 'View Profile & Verify →',
+        onAction: () => {
+          closeModal();
+          navigate('/technician/Technician-Profile');
+        },
+      });
+      showToast({
+        type: 'warning',
+        title: 'Account Not Verified',
+        message: 'Technician is not verified. Please complete your verification to accept jobs.',
+      });
+      return;
+    }
+
+    const currentStatus = heroJob && (heroJob.orderId === targetOrderId || heroJob.OrderId === targetOrderId || heroJob.id === targetOrderId)
+      ? getResolvedStatus(heroJob)
+      : (acceptedMap[targetOrderId] || 'Pending');
+
+    if (['Accepted', 'Assigned', 'On-the-way', 'Working'].includes(currentStatus) || acceptedJob) {
       navigate(`/technician/tracking/${targetOrderId}`);
       return;
     }
+
     try {
       setAccepting(true);
       setCurrentJobId(targetOrderId);
@@ -202,9 +249,40 @@ export default function TechnicianDashboard() {
       }));
       dispatch(markNotificationAccepted(targetOrderId));
       setAcceptedJob(true);
+      showToast({
+        type: 'success',
+        title: 'Job Accepted!',
+        message: 'Job accepted successfully. Opening live GPS tracking map...',
+      });
       navigate(`/technician/tracking/${targetOrderId}`);
     } catch (err) {
       const errMsg = err?.response?.data?.message || err?.message || '';
+
+      // Check if rejection was due to unverified status from backend
+      if (
+        errMsg.toLowerCase().includes('not verified') ||
+        errMsg.toLowerCase().includes('technically not verified')
+      ) {
+        setModalConfig({
+          isOpen: true,
+          type: 'unverified',
+          title: 'Technician Not Verified',
+          subtitle: 'Backend Rejection',
+          message: errMsg || 'Technician is not verified technically. Verification is required before you can accept jobs.',
+          actionText: 'View Profile & Verify →',
+          onAction: () => {
+            closeModal();
+            navigate('/technician/Technician-Profile');
+          },
+        });
+        showToast({
+          type: 'error',
+          title: 'Not Verified',
+          message: errMsg || 'Technician is not verified technically.',
+        });
+        return;
+      }
+
       const isAlreadyAccepted =
         Boolean(err?.alreadyAccepted) ||
         Boolean(err?.response?.data?.alreadyAccepted) ||
@@ -212,17 +290,92 @@ export default function TechnicianDashboard() {
         errMsg.toLowerCase().includes('taken');
 
       if (isAlreadyAccepted) {
-        // 🚀 Remove from notifications so this technician does not see it anymore!
         dispatch(dismissNotification(targetOrderId));
-        alert('⚠️ This job was already accepted by another technician!');
+        setModalConfig({
+          isOpen: true,
+          type: 'already_taken',
+          title: 'Job Already Accepted',
+          subtitle: 'Dispatch Notice',
+          message: '⚠️ This job was already accepted by another technician in your area.',
+          actionText: 'Dismiss',
+          onAction: closeModal,
+        });
+        showToast({
+          type: 'warning',
+          title: 'Already Taken',
+          message: 'This job was already accepted by another technician!',
+        });
       } else {
         console.warn('Accept job note:', errMsg);
-        setAcceptedJob(true);
-        navigate(`/technician/tracking/${targetOrderId}`);
+        showToast({
+          type: 'error',
+          title: 'Failed to Accept',
+          message: errMsg || 'Unable to accept job. Please try again.',
+        });
       }
     } finally {
       setAccepting(false);
     }
+  };
+
+  // Handle "Please payment this" button click
+  // Strictly checks: 1) isVerifiedTech, and 2) whether the job has been accepted or not
+  const onPaymentButtonClick = (job) => {
+    if (!job) return;
+    const targetOrderId = job.orderId || job.OrderId || job.id;
+    if (!targetOrderId) return;
+
+    // ── 1. Check if Technician is Verified ──
+    if (!isVerifiedTech) {
+      setModalConfig({
+        isOpen: true,
+        type: 'unverified',
+        title: 'Technician Not Verified',
+        subtitle: 'Verification Required',
+        message: 'Your account is not verified yet. Official master technician verification (isVerifiedTech) is required before accessing customer payments.',
+        actionText: 'View Profile & Verify →',
+        onAction: () => {
+          closeModal();
+          navigate('/technician/Technician-Profile');
+        },
+      });
+      showToast({
+        type: 'warning',
+        title: 'Account Not Verified',
+        message: 'Technician is not verified. Please verify your profile first.',
+      });
+      return;
+    }
+
+    // ── 2. Check if Job has been Accepted or Not ──
+    const jobStatus = getResolvedStatus(job);
+    const isAccepted =
+      ['Accepted', 'Assigned', 'On-the-way', 'Working', 'Completed'].includes(jobStatus) ||
+      Boolean(acceptedMap[targetOrderId]);
+
+    if (!isAccepted) {
+      setModalConfig({
+        isOpen: true,
+        type: 'not_accepted',
+        title: 'Job Not Accepted Yet',
+        subtitle: 'Accept Job First',
+        message: 'You have not accepted this job yet! You must accept the job before proceeding to the customer payment screen.',
+        actionText: 'Accept Job Now →',
+        onAction: () => {
+          closeModal();
+          onAcceptJobClick(targetOrderId);
+        },
+      });
+      showToast({
+        type: 'warning',
+        title: 'Job Not Accepted',
+        message: 'Please accept this job before proceeding to payment.',
+      });
+      return;
+    }
+
+    // Both verified and accepted -> Navigate to payment
+    navigate(`/customer/payment/${targetOrderId}`);
   };
 
   const onLogout = async () => {
@@ -507,7 +660,7 @@ export default function TechnicianDashboard() {
                     <span className="text-cyan-400">📍</span>
                     <span>{heroJob.location || heroJob.distance || 'Customer Location'}</span>
                     <span className="px-2 py-0.5 bg-cyan-500/15 text-cyan-400 text-[10px] sm:text-xs font-bold rounded-lg border border-cyan-500/30">
-                      Live Socket Alert
+                      Live Alert
                     </span>
                   </p>
                 </div>
@@ -535,7 +688,7 @@ export default function TechnicianDashboard() {
               <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
                 {heroJob && isJobPaymentPending(heroJob) && (
                   <button
-                    onClick={() => navigate(`/customer/payment/${heroJob.orderId || heroJob.OrderId || heroJob.id}`)}
+                    onClick={() => onPaymentButtonClick(heroJob)}
                     className="flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm py-3 sm:py-3.5 px-5 rounded-xl shadow-[0_0_24px_rgba(16,185,129,0.4)] transition-all cursor-pointer text-center active:scale-95 animate-pulse"
                   >
                     <span>💳</span>
@@ -739,7 +892,7 @@ export default function TechnicianDashboard() {
                         {/* Action button dynamically adapts based on real status */}
                         {isJobPaymentPending(job) && (
                           <button
-                            onClick={() => navigate(`/customer/payment/${orderId}`)}
+                            onClick={() => onPaymentButtonClick(job)}
                             className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-xs font-black text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.35)] transition-all cursor-pointer active:scale-95 animate-pulse flex items-center gap-1.5"
                           >
                             <span>💳</span>
@@ -828,6 +981,101 @@ export default function TechnicianDashboard() {
             </button>
           </div>
         </div>
+
+        {/* ── Status & Verification Alert Modal Popup ──────────── */}
+        {modalConfig.isOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+            onClick={closeModal}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`relative w-full max-w-md rounded-3xl p-6 sm:p-7 bg-gradient-to-b from-[#0A1628] via-[#070E1A] to-[#0A1628] border shadow-2xl transform transition-all ${
+                modalConfig.type === 'unverified'
+                  ? 'border-amber-500/50 shadow-[0_0_50px_rgba(245,158,11,0.25)]'
+                  : modalConfig.type === 'not_accepted'
+                  ? 'border-cyan-500/50 shadow-[0_0_50px_rgba(6,182,212,0.25)]'
+                  : 'border-rose-500/50 shadow-[0_0_50px_rgba(244,63,94,0.25)]'
+              }`}
+            >
+              {/* Top Close Button */}
+              <button
+                type="button"
+                onClick={closeModal}
+                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-white/50 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                title="Close"
+              >
+                ✕
+              </button>
+
+              {/* Glowing Icon Header */}
+              <div className="flex flex-col items-center text-center mb-4">
+                <div
+                  className={`w-16 h-16 rounded-2xl border flex items-center justify-center text-3xl mb-3 shadow-lg ${
+                    modalConfig.type === 'unverified'
+                      ? 'bg-amber-500/10 border-amber-500/40 text-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.35)] animate-pulse'
+                      : modalConfig.type === 'not_accepted'
+                      ? 'bg-cyan-500/10 border-cyan-500/40 text-cyan-400 shadow-[0_0_24px_rgba(6,182,212,0.35)]'
+                      : 'bg-rose-500/10 border-rose-500/40 text-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.35)]'
+                  }`}
+                >
+                  {modalConfig.type === 'unverified' ? '🛡️' : modalConfig.type === 'not_accepted' ? '📋' : '⚠️'}
+                </div>
+
+                {modalConfig.subtitle && (
+                  <span
+                    className={`text-[10px] sm:text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-2 border ${
+                      modalConfig.type === 'unverified'
+                        ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                        : modalConfig.type === 'not_accepted'
+                        ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
+                        : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                    }`}
+                  >
+                    {modalConfig.subtitle}
+                  </span>
+                )}
+
+                <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                  {modalConfig.title}
+                </h3>
+              </div>
+
+              {/* Message Body */}
+              <p className="text-xs sm:text-sm text-white/70 text-center leading-relaxed mb-6">
+                {modalConfig.message}
+              </p>
+
+              {/* Action Buttons */}
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                {modalConfig.onAction && modalConfig.actionText && (
+                  <button
+                    type="button"
+                    onClick={modalConfig.onAction}
+                    className={`flex-1 py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer text-center active:scale-95 shadow-lg ${
+                      modalConfig.type === 'unverified'
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white shadow-[0_0_20px_rgba(245,158,11,0.35)]'
+                        : modalConfig.type === 'not_accepted'
+                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white shadow-[0_0_20px_rgba(6,182,212,0.35)]'
+                        : 'bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white shadow-[0_0_20px_rgba(244,63,94,0.35)]'
+                    }`}
+                  >
+                    {modalConfig.actionText}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 hover:text-white font-bold text-xs sm:text-sm transition-all cursor-pointer text-center active:scale-95"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );
