@@ -455,7 +455,7 @@ export default function AllServices() {
                       <div className="flex items-baseline justify-between mb-3">
                         <div>
                           <div className="text-[10px] text-white/40 uppercase font-bold tracking-wider">
-                            Fixed Rate
+                           Starting
                           </div>
                           <div className="font-['Plus_Jakarta_Sans',sans-serif] font-black text-2xl text-orange-500 leading-tight">
                             {amount>0?symbol:null}{amount===0?"As per Work":amount}

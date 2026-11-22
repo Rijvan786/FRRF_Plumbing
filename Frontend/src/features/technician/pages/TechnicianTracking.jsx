@@ -8,6 +8,7 @@ import { setOrderData, setOrderStatus, setTechnicianLocation } from '../../socke
 import useTechnician from '../hook/useTechnician.jsx';
 import { useToast } from '../../auth/component/ToastPopup.jsx';
 import { markNotificationRead, markNotificationAccepted } from '../state/technician.slice.jsx';
+import CentralSkeletonLoader from '../../../App/CentralSkeletonLoader.jsx';
 
 export default function TechnicianTracking() {
   const { OrderId:routeOrderId } = useParams();
@@ -27,159 +28,14 @@ export default function TechnicianTracking() {
     orderData,
     orderStatus
   } = trackState;
- // Resolved Real Display Details from Database Order
-  const displayService =
-    orderData?.ServiceDetails?.serviceName ||
-    orderData?.issuedDescription ||
-    'Plumbing Service';
 
-  const displayCategory = orderData?.ServiceDetails?.category || 'General Repair';
-  const displayAddress =
-    [orderData?.address?.street, orderData?.address?.city, orderData?.address?.pin_code]
-      .filter(Boolean)
-      .join(', ') || 'Service Address on Record';
-
-  const displayCustomerName =
-    orderData?.userId?.FullName || orderData?.userId?.name || 'Valued Client';
-  const displayCustomerPhone =
-    orderData?.userId?.contact || orderData?.userId?.phone || '';
- 
   // Resolve active Order ID
   const activeOrderId =
     routeOrderId ||
     orderData?._id ||
     (Array.isArray(reduxOrders) && reduxOrders[0]?._id) ||
-    'LIVE_DEMO_ORDER';
+    '';
 
-  // Activate Tracking Hook
-  useTrackSocket({ OrderId: activeOrderId });
-
-  // Broadcasting State & Location Sender hook
-  const [isBroadcasting, setIsBroadcasting] = useState(true);
-const [showAcceptPopup,setShowAcceptPopup] = useState(true);
-
-  // Hook & State for accepting order in database (Mark Read)
-  const { handleAcceptJob, handleGetIdS,handleGetTechnician } = useTechnician();
-  const { showToast } = useToast();
-  const [isAcceptingDb, setIsAcceptingDb] = useState(false);
-  const [isOrderAcceptedInDb, setIsOrderAcceptedInDb] = useState(
-    Boolean(orderData?.status === "Accepted" || orderData?.status === "Working" || orderData?.technicianId)
-  );
-
-  // Sync acceptance state whenever orderData changes
-  useEffect(() => {
-    if (orderData?.status === 'Accepted' || orderData?.status === 'Working' || !!orderData?.technicianId) {
-      setIsOrderAcceptedInDb(true);
-    }
-  }, [orderData?.status, orderData?.technicianId]);
-
-  // Load real fresh order data directly from backend DB on mount / orderId change
-  useEffect(() => {
-    handleGetTechnician()
-    if (activeOrderId && activeOrderId !== 'LIVE_DEMO_ORDER') {
-      
-      handleGetIdS({ OrderId: activeOrderId })
-        .then((res) => {
-          if (res?.order) {
-            dispatch(setOrderData(res.order));
-            if (res.order.status) {
-              dispatch(setOrderStatus(res.order.status));
-            }
-          }
-        })
-        .catch((err) => {
-          console.warn('TechnicianTracking load real order error:', err?.message || err);
-        });
-    }
-  }, [activeOrderId]);
-
-  const handleMarkReadAndAccept = async () => {
-    try {
-      setIsAcceptingDb(true);
-      const techId =
-        reduxTechnician?._id ||
-        reduxUser?.id ||
-        orderData?.technicianId ||
-        orderData?.technicianId;
-
-   const acceptRes = await handleAcceptJob({ OrderId: activeOrderId, technicianId: techId });
-        console.log(acceptRes);
-        if (acceptRes?.order || acceptRes?.data?.order) {
-          const updated = acceptRes.order || acceptRes.data.order;
-          dispatch(setOrderData(updated));
-          dispatch(setOrderStatus(updated.status || 'Accepted'));
-        }
-         showToast({
-        type: 'info',
-        message: 'Order is Accepted and Now working',
-       duration: 3000,
-      });
-  
-      // Re-fetch authoritative fresh data directly from MongoDB
-      const freshRes = await handleGetIdS({ OrderId: activeOrderId });
-      if (freshRes?.order) {
-        dispatch(setOrderData(freshRes.order));
-        dispatch(setOrderStatus(freshRes.order.status || 'Accepted'));
-      }
-
-      dispatch(markNotificationRead(activeOrderId));
-      dispatch(markNotificationAccepted(activeOrderId));
-      setIsOrderAcceptedInDb(true);
-
-    } catch (err) {
-      console.warn('handleMarkReadAndAccept note:', err?.message || err);
-      // Attempt fresh sync even if already accepted
-      try {
-        const freshRes = await handleGetIdS({ OrderId: activeOrderId });
-        if (freshRes?.order) {
-          dispatch(setOrderData(freshRes.order));
-          dispatch(setOrderStatus(freshRes.order.status || 'Accepted'));
-        }
-      } catch (err) {
-        console.log(err);
-      }
-      setIsOrderAcceptedInDb(true);
-      dispatch(markNotificationRead(activeOrderId));
-      dispatch(markNotificationAccepted(activeOrderId));
-      showToast({
-        type: 'info',
-        message: 'Order confirmed active ',
-       duration: 3000,
-      });
-    } finally {
-      setIsAcceptingDb(false);
-    }
-  };
-
-  // State & Handler when technician tries to Complete Job before accepting
-  const [showNotAcceptedModal, setShowNotAcceptedModal] = useState(false);
-
-  const handleCompleteJobClick = () => {
-    const isAccepted = Boolean(
-      isOrderAcceptedInDb ||
-      orderData?.status === "Accepted" ||
-      orderData?.status === "Working" ||
-      orderData?.status === "Completed" ||
-      (orderData?.technicianId && orderData?.technicianId !== null)
-    );
-
-    if (!isAccepted && activeOrderId && activeOrderId !== 'LIVE_DEMO_ORDER') {
-      showToast({
-        type: 'warning',
-        message: 'Order is not accepted! First of all accept the order, then you can complete it.',
-        duration: 4500,
-      });
-      setShowNotAcceptedModal(true);
-      return;
-    }
-
-    navigate(`/technician/verify-plumber-work/${activeOrderId}`);
-  };
-
-  useLocationSender({
-    OrderId: activeOrderId,
-    startTracking: isBroadcasting,
-  });
 
   // 1. Effective Customer Destination Coordinates from Database Order
   const effectiveCustCoords = useMemo(() => {
@@ -268,8 +124,35 @@ const [showAcceptPopup,setShowAcceptPopup] = useState(true);
   const technicianMarkerRef = useRef(null);
   const polylineRef = useRef(null);
   const radiusCircleRef = useRef(null);
+  // Activate Tracking Hook
+  useTrackSocket({ OrderId: activeOrderId });
 
-  // Initialize and update Leaflet Map
+  // Broadcasting State & Location Sender hook
+  const [isBroadcasting, setIsBroadcasting] = useState(true);
+  const [showAcceptPopup,setShowAcceptPopup] = useState(true);
+ useLocationSender({
+    OrderId: activeOrderId,
+    startTracking: isBroadcasting,
+  });
+  // State & Handler when technician tries to Complete Job before accepting
+  const [showNotAcceptedModal, setShowNotAcceptedModal] = useState(false);
+  const [showNotVerifiedModal, setShowNotVerifiedModal] = useState(false);
+  const [notVerifiedErrorMessage, setNotVerifiedErrorMessage] = useState('');
+  // Hook & State for accepting order in database (Mark Read)
+  const { handleAcceptJob, handleGetIdS,handleGetTechnician } = useTechnician();
+  const { showToast } = useToast();
+  const [isAcceptingDb, setIsAcceptingDb] = useState(false);
+  const [isOrderAcceptedInDb, setIsOrderAcceptedInDb] = useState(
+    Boolean(orderData?.status === "Accepted" || orderData?.status === "Working" || orderData?.technicianId)
+  );
+
+
+  // Sync acceptance state whenever orderData changes
+  useEffect(() => {
+    if (orderData?.status === 'Accepted' || orderData?.status === 'Working' || !!orderData?.technicianId) {
+      setIsOrderAcceptedInDb(true);
+    }
+  }, [orderData?.status, orderData?.technicianId]);
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
@@ -431,6 +314,151 @@ const [showAcceptPopup,setShowAcceptPopup] = useState(true);
       window.removeEventListener('orientationchange', handleResize);
     };
   }, []);
+  // Load real fresh order data directly from backend DB on mount / orderId change
+  useEffect(() => {
+    handleGetTechnician();
+    if (activeOrderId) {
+      handleGetIdS({ OrderId: activeOrderId })
+        .then((res) => {
+          if (res?.order) {
+            dispatch(setOrderData(res.order));
+            if (res.order.status) {
+              dispatch(setOrderStatus(res.order.status));
+            }
+          }
+        })
+        .catch((err) => {
+          console.warn('TechnicianTracking load real order error:', err?.message || err);
+        });
+    }
+  }, [activeOrderId]);
+
+  if (!orderData) {
+    return <CentralSkeletonLoader type="technician-tracking" />;
+  }
+
+  // Resolved Real Display Details from Database Order
+  const displayService =
+    orderData?.ServiceDetails?.serviceName ||
+    orderData?.issuedDescription ||
+    'Plumbing Service';
+
+  const displayCategory = orderData?.ServiceDetails?.category || '';
+  const displayAddress =
+    [orderData?.address?.street, orderData?.address?.city, orderData?.address?.pin_code]
+      .filter(Boolean)
+      .join(', ');
+
+  const displayCustomerName =
+    orderData?.userId?.FullName || orderData?.userId?.name || 'Client';
+  const displayCustomerPhone =
+    orderData?.userId?.contact || orderData?.userId?.phone || '';
+  // Initialize and update Leaflet Map
+
+  const handleMarkReadAndAccept = async () => {
+    try {
+      setIsAcceptingDb(true);
+      const techId =
+        reduxTechnician?._id ||
+        reduxUser?.id ||
+        orderData?.technicianId ||
+        orderData?.technicianId;
+
+      const acceptRes = await handleAcceptJob({ OrderId: activeOrderId, technicianId: techId });
+      console.log(acceptRes);
+      if (acceptRes?.order || acceptRes?.data?.order) {
+        const updated = acceptRes.order || acceptRes.data.order;
+        dispatch(setOrderData(updated));
+        dispatch(setOrderStatus(updated.status || 'Accepted'));
+      }
+      showToast({
+        type: 'info',
+        message: 'Order is Accepted and Now working',
+        duration: 3000,
+      });
+
+      // Re-fetch authoritative fresh data directly from MongoDB
+      const freshRes = await handleGetIdS({ OrderId: activeOrderId });
+      if (freshRes?.order) {
+        dispatch(setOrderData(freshRes.order));
+        dispatch(setOrderStatus(freshRes.order.status || 'Accepted'));
+      }
+
+      dispatch(markNotificationRead(activeOrderId));
+      dispatch(markNotificationAccepted(activeOrderId));
+      setIsOrderAcceptedInDb(true);
+      return true;
+
+    } catch (err) {
+      console.warn('handleMarkReadAndAccept note:', err?.message || err);
+      const errMsg = err?.response?.data?.message || err?.message || '';
+
+      // Check if technician is not verified technically
+      if (
+        errMsg.toLowerCase().includes('not verified') ||
+        errMsg.toLowerCase().includes('technically not verified') ||
+        errMsg.toLowerCase().includes('technician is not verified')
+      ) {
+        setNotVerifiedErrorMessage(errMsg || 'Technician is not verified Technically');
+        setShowNotVerifiedModal(true);
+        showToast({
+          type: 'error',
+          message: errMsg || 'Technician is not verified technically. Approval required!',
+          duration: 4500,
+        });
+        return false;
+      }
+
+      // Attempt fresh sync even if already accepted
+      try {
+        const freshRes = await handleGetIdS({ OrderId: activeOrderId });
+        if (freshRes?.order) {
+          dispatch(setOrderData(freshRes.order));
+          dispatch(setOrderStatus(freshRes.order.status || 'Accepted'));
+        }
+      } catch (err) {
+        console.log(err);
+      }
+      setIsOrderAcceptedInDb(true);
+      dispatch(markNotificationRead(activeOrderId));
+      dispatch(markNotificationAccepted(activeOrderId));
+      showToast({
+        type: 'info',
+        message: 'Order confirmed active ',
+        duration: 3000,
+      });
+      return true;
+    } finally {
+      setIsAcceptingDb(false);
+    }
+  };
+
+
+  const handleCompleteJobClick = () => {
+    const isAccepted = Boolean(
+      isOrderAcceptedInDb ||
+      orderData?.status === "Accepted" ||
+      orderData?.status === "Working" ||
+      orderData?.status === "Completed" ||
+      (orderData?.technicianId && orderData?.technicianId !== null)
+    );
+
+    if (!isAccepted && activeOrderId) {
+      showToast({
+        type: 'warning',
+        message: 'Order is not accepted! First of all accept the order, then you can complete it.',
+        duration: 4500,
+      });
+      setShowNotAcceptedModal(true);
+      return;
+    }
+
+    navigate(`/technician/verify-plumber-work/${activeOrderId}`);
+  };
+
+ 
+
+
 
   // Map Controls: Recenter and Zoom
   const handleRecenter = () => {
@@ -453,18 +481,14 @@ const [showAcceptPopup,setShowAcceptPopup] = useState(true);
 
   // Status Change Handler (Emits over socket + ensures order is accepted in DB)
   const handleStatusChange = async (newStatus) => {
-    emitTechnicianStatus({ OrderId: activeOrderId, status: newStatus });
-    if (!isOrderAcceptedInDb && activeOrderId && activeOrderId !== 'LIVE_DEMO_ORDER') {
-      try {
-        const techId =reduxTechnician._id|| reduxUser?._id 
-        if (techId) {
-          await handleAcceptJob({ OrderId: activeOrderId, technicianId: techId });
-          setIsOrderAcceptedInDb(true);
-        }
-      } catch (err) {
-        console.warn('Status change accept note:', err?.message || err);
+    if (!isOrderAcceptedInDb && activeOrderId) {
+      const accepted = await handleMarkReadAndAccept();
+      if (!accepted) {
+        // Stop if acceptance failed because technician is not verified
+        return;
       }
     }
+    emitTechnicianStatus({ OrderId: activeOrderId, status: newStatus });
     if (newStatus === 'Accepted') {
       handleCompleteJobClick();
     }
@@ -604,7 +628,7 @@ const [showAcceptPopup,setShowAcceptPopup] = useState(true);
                 </h3>
                 <p className="text-[11px] sm:text-xs text-cyan-300 font-medium mt-0.5 leading-relaxed">
                   Job: {displayService} • Est. Payout:{' '}
-                  <strong className="text-emerald-400 font-bold">₹{orderData?.total_Amount?.amount || 500}</strong>
+                  <strong className="text-emerald-400 font-bold">₹{orderData?.total_Amount?.amount || orderData?.ServiceDetails?.price?.amount || orderData?.ServiceDetails?.visitCharge || 0}</strong>
                 </p>
               </div>
             </div>
@@ -888,7 +912,7 @@ const [showAcceptPopup,setShowAcceptPopup] = useState(true);
                 <div className="text-left sm:text-right">
                   <span className="text-[10px] text-white/40 uppercase font-bold">Payout Value</span>
                   <p className="font-black text-lg sm:text-xl text-emerald-400">
-                    ₹{orderData?.total_Amount?.amount || 500}
+                    ₹{orderData?.total_Amount?.amount || orderData?.ServiceDetails?.price?.amount || orderData?.ServiceDetails?.visitCharge || 0}
                   </p>
                 </div>
               </div>
@@ -970,6 +994,54 @@ const [showAcceptPopup,setShowAcceptPopup] = useState(true);
             </div>
           </div>
         </div>
+
+        {/* ── TECHNICIAN NOT VERIFIED POPUP MODAL ── */}
+        {showNotVerifiedModal && (
+          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
+            <div className="bg-[#0A1628] border-2 border-red-500/70 rounded-2xl sm:rounded-3xl p-5 sm:p-7 max-w-md w-full shadow-[0_0_60px_rgba(239,68,68,0.35)] text-center relative overflow-hidden">
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-red-500/20 rounded-full blur-3xl pointer-events-none" />
+
+              <div className="relative z-10 space-y-4">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-red-500/20 border-2 border-red-500/60 text-red-400 flex items-center justify-center text-3xl shadow-[0_0_30px_rgba(239,68,68,0.5)]">
+                  🛡️
+                </div>
+
+                <div>
+                  <span className="inline-block px-3 py-1 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 text-[10px] sm:text-xs font-mono font-bold uppercase tracking-wider">
+                    Verification Required
+                  </span>
+                  <h3 className="font-['Space_Grotesk',sans-serif] font-black text-lg sm:text-xl text-white mt-2">
+                    Technician Not Verified
+                  </h3>
+                  <p className="text-xs sm:text-sm text-white/80 mt-2 leading-relaxed">
+                    {notVerifiedErrorMessage || 'Technician is not verified Technically.'}
+                  </p>
+                  <div className="bg-red-500/10 border border-red-500/25 rounded-xl p-3 mt-3 text-left">
+                    <p className="text-[11px] sm:text-xs text-red-200/90 leading-relaxed">
+                      ⚠️ Your profile is currently under review or pending technical verification. You cannot accept orders, mark arrival, or complete jobs until an admin verifies your profile.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-2 space-y-2">
+                  <button
+                    onClick={() => navigate('/technician/Technician-Dashboard')}
+                    className="w-full py-3 px-4 rounded-xl font-['Space_Grotesk',sans-serif] font-black text-xs sm:text-sm bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-400 hover:to-rose-500 text-white flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.4)] transition-all cursor-pointer active:scale-95"
+                  >
+                    <span>📊 Go to Dashboard</span>
+                  </button>
+
+                  <button
+                    onClick={() => setShowNotVerifiedModal(false)}
+                    className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white/60 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-all cursor-pointer active:scale-95"
+                  >
+                    Close / Dismiss
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── NOT ACCEPTED POPUP MODAL (Required Before Complete) ── */}
         {showNotAcceptedModal && (

@@ -31,7 +31,7 @@ router.get("/verify-email",EmailVerification);
 router.post("/resend-verification", ResendMailController);
 
 // POST /api/auth/reset-password-mail    — Send password reset email linking to https://frpf-plumbing.onrender.com/forgot-passwordpage
-router.get("/reset-password-mail",ResetPasswordMailController);
+router.post("/reset-password-mail",ResetPasswordMailController);
 
 // POST /api/auth/reset-password         — Update password with reset token
 router.patch("/reset-password", ForgetPasswordController);

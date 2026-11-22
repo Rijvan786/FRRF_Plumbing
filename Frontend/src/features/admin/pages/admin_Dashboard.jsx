@@ -865,7 +865,7 @@ export default function AdminDashboard() {
                       <div className="flex items-end justify-between pt-3 mt-3 border-t border-white/8">
                         <div>
                           <div className="text-[9px] sm:text-[10px] text-white/40 uppercase font-bold tracking-wider mb-0.5">
-                            Fixed Price
+                            Starting
                           </div>
                           <div className="font-['Plus_Jakarta_Sans',sans-serif] font-black text-lg sm:text-xl text-orange-500 leading-tight">
                             {srv.price>0?srv.currencySymbol || "₹":null}

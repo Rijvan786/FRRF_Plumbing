@@ -33,6 +33,7 @@ export const router = createBrowserRouter([
         path: "/resend-mail",
         element: <Resendmail />,
       },
+   
       {
         path: "/forget-mail",
         element: <Forgetmail />,

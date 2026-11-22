@@ -6,6 +6,7 @@ import { useTechnician } from '../hook/useTechnician.jsx';
 import { useLocationSender } from '../hook/useLocationSender.jsx';
 import { useNotification } from '../hook/useNotification.jsx';
 import { markNotificationAccepted, markNotificationRead, dismissNotification } from '../state/technician.slice.jsx';
+import CentralSkeletonLoader from '../../../App/CentralSkeletonLoader.jsx';
 
 export default function TechnicianDashboard() {
   const navigate = useNavigate();
@@ -119,14 +120,14 @@ export default function TechnicianDashboard() {
     ? reduxTechnician.userId
     : reduxUser || {};
 
-  const fullName = userObj.FullName || reduxTechnician?.FullName || 'Technician Partner';
-  const firstName = fullName.split(' ')[0] || 'Partner';
-  const contact = userObj.contact || reduxTechnician?.contact || '+91 98765 43210';
+  const fullName = userObj.FullName || reduxTechnician?.FullName || '';
+  const firstName = fullName ? fullName.split(' ')[0] : 'Partner';
+  const contact = userObj.contact || reduxTechnician?.contact || '';
   const email = userObj.email || reduxTechnician?.email || '';
-  const city = reduxTechnician?.permanentAddress?.city || reduxTechnician?.city || 'Operational City';
-  const rating = reduxTechnician?.rating ?? 4.95;
-  const experienceYears = reduxTechnician?.experienceYears ?? 5;
-  const isVerifiedTech = reduxTechnician?.isVerifiedTech ?? userObj.verified ?? true;
+  const city = reduxTechnician?.permanentAddress?.city || reduxTechnician?.city || '';
+  const rating = reduxTechnician?.rating || 0;
+  const experienceYears = reduxTechnician?.experienceYears || 0;
+  const isVerifiedTech = reduxTechnician?.isVerifiedTech ?? userObj.verified ?? false;
 
   // Real Status Counts for Section Tabs
   const allCount = reduxNotifications.length;
@@ -179,7 +180,8 @@ export default function TechnicianDashboard() {
 
   // Handle Accept Job
   const onAcceptJobClick = async (jobId) => {
-    const targetOrderId = jobId || heroJob?.orderId || currentJobId || newJobOrderId || 'ORDER_EMERGENCY_01';
+    const targetOrderId = jobId || heroJob?.orderId || currentJobId || newJobOrderId || '';
+    if (!targetOrderId) return;
     const status = heroJob ? getResolvedStatus(heroJob) : 'Pending';
 
     if (['Accepted', 'Assigned', 'On-the-way', 'Working'].includes(status) || acceptedJob) {
@@ -234,6 +236,10 @@ export default function TechnicianDashboard() {
       navigate('/customer');
     }
   };
+
+  if (reduxLoading && !reduxTechnician) {
+    return <CentralSkeletonLoader type="dashboard" />;
+  }
 
   return (
     <div className="min-h-screen bg-[#070E1A] text-white font-['Plus_Jakarta_Sans',sans-serif] selection:bg-cyan-500/30 selection:text-cyan-300 relative overflow-x-hidden">
@@ -509,7 +515,7 @@ export default function TechnicianDashboard() {
                 <div className="text-left sm:text-right shrink-0">
                   <span className="text-[10px] sm:text-xs text-white/50 uppercase font-semibold">Service Fee</span>
                   <p className="text-xl sm:text-2xl font-black text-cyan-400">
-                    {heroJob.estimatedPrice || (heroJob.amount ? `₹${heroJob.amount}` : '₹500')}
+                    {heroJob.estimatedPrice || (heroJob.amount ? `₹${heroJob.amount}` : '')}
                   </p>
                 </div>
               </div>

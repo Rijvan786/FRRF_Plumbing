@@ -111,6 +111,7 @@ export function useTechnician() {
     try {
       dispatch(setTechLoading(true));
       const data = await AcceptJob({ OrderId, technicianId });
+      console.log(data);
       return data;
     } catch (error) {
       console.error("Error in handleAcceptJob in useTechnician:", error);
@@ -196,6 +197,7 @@ const handleGetNotifications = async () => {
     try {
       dispatch(setTechLoading(true));
       const data = await VerifyPlumberWork(formData);
+      console.log(data,"from handleVerifiedPlumberWork");
       if (data) {
         dispatch(setVerifiedWork(data));
         if (data?.order) {

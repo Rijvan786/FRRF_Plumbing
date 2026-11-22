@@ -35,7 +35,8 @@ export async function ResendMail({email}){
 
 export async function ForgetMail({email}){
 
-    const response=await api.post("/reset-password-mail",email)
+    console.log(email,"IN ForgetMail");
+    const response=await api.post("/reset-password-mail",{email})
      return response.data
 }
 

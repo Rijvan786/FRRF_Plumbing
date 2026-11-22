@@ -42,6 +42,7 @@ export async function GetTechnician() {
 
 export async function AcceptJob({ OrderId, technicianId }) {
   const response = await api.post("/acceptJob", { OrderId, technicianId });
+  console.log(response,"in Accept job api calling");
   return response.data;
 }
 
@@ -50,6 +51,7 @@ export async function   GetTechnicianNotifications() {
   const response = await api.get("/notifications");
   return response.data;
 }
+
 export async function GetIdS({OrderId}){
      const response=await api.get(`/${OrderId}`)
      return response.data   
@@ -65,6 +67,7 @@ export async function VerifyPlumberWork(payload) {
   const response = await api.post("/verify-plumber-work", payload, {
     headers: isFormData ? { "Content-Type": "multipart/form-data" } : undefined,
   });
+  console.log(response);
   return response.data;
 }
 

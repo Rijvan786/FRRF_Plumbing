@@ -4,6 +4,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import useTechnician from '../hook/useTechnician.jsx';
 import { useToast } from '../../auth/component/ToastPopup.jsx';
 import { getSocket } from '../../socketio/service/track_socketio.api.js';
+import CentralSkeletonLoader from '../../../App/CentralSkeletonLoader.jsx';
 
 export default function Verify_Plumber_work() {
   const { OrderId: routeOrderId } = useParams();
@@ -12,10 +13,6 @@ export default function Verify_Plumber_work() {
   const { showToast } = useToast();
 
   // ── 4-LAYER ARCHITECTURE ──
-  // Layer 1: API functions in technician.api.jsx (VerifyPlumberWork, GetIdS, GetPaymentDetail)
-  // Layer 2: Redux Slice in technician.slice.jsx (currentOrder, paymentDetail, verifiedWork, loading)
-  // Layer 3: Custom Hook in useTechnician.jsx (handleGetIdS, handleVerifiedPlumberWork, handleGetPaymentDetail)
-  // Layer 4: UI Component (Verify_Plumber_work.jsx) reads Redux directly via useSelector, calls hook functions (NO direct API calls)
   const { handleGetIdS, handleGetPaymentDetail, handleVerifiedPlumberWork } = useTechnician();
 
   // Redux state selection (Layer 2 & 4 binding)
@@ -26,7 +23,7 @@ export default function Verify_Plumber_work() {
   const reduxUser = useSelector((state) => state.auth?.User);
 
   // Active Order Identification
-  const OrderId = routeOrderId || 'LIVE_DEMO_ORDER';
+  const OrderId = routeOrderId || '';
 
   // Form & Interaction State (Local UI interaction only, all domain data persists in Redux)
   const [workImages, setWorkImages] = useState([]);
@@ -48,23 +45,21 @@ export default function Verify_Plumber_work() {
   // Base service charge and total calculation derived directly from Redux currentOrder
   const baseServiceCharge = Number(
     currentOrder?.total_Amount?.amount ||
-    currentOrder?.ServiceDetails?.visitCharge ||
     currentOrder?.ServiceDetails?.price?.amount ||
-    500
+    currentOrder?.ServiceDetails?.visitCharge ||
+    0
   );
   const totalPayableAmount = Math.max(0, baseServiceCharge + Number(extraCharges || 0));
 
   // 1. Fetch Order details on mount via Hook function (Layer 3 -> updates Redux Layer 2)
   useEffect(() => {
-    if (OrderId && OrderId !== 'LIVE_DEMO_ORDER') {
+    if (OrderId) {
       handleGetIdS({ OrderId }).catch((err) => {
         console.warn('handleGetIdS note in Verify_Plumber_work:', err?.message || err);
       });
     }
   }, [OrderId]);
-
-  // Synchronize initial work detail if already verified on server
-  useEffect(() => {
+    useEffect(() => {
     if (currentOrder?.PaymentWorkDetail) {
       setWorkDetail(currentOrder.PaymentWorkDetail);
       setIsWorkSubmitted(true);
@@ -74,7 +69,7 @@ export default function Verify_Plumber_work() {
 
   // 2. Real-Time Socket Connection to monitor Customer Payment
   useEffect(() => {
-    if (!OrderId || OrderId === 'LIVE_DEMO_ORDER') return;
+    if (!OrderId) return;
 
     const socket = getSocket();
     socketRef.current = socket;
@@ -146,6 +141,13 @@ export default function Verify_Plumber_work() {
     }
     return () => clearTimeout(timer);
   }, [showPaymentSuccessModal, redirectCountdown]);
+
+
+  if ((reduxLoading || !currentOrder) && OrderId) {
+    return <CentralSkeletonLoader type="verify" />;
+  }
+
+  // Synchronize initial work detail if already verified on server
 
   // Handle Image File Selection
   const handleImageChange = (e) => {
@@ -291,22 +293,22 @@ export default function Verify_Plumber_work() {
     currentOrder?.userId?.FullName ||
     currentOrder?.userId?.name ||
     currentOrder?.customer ||
-    'Valued Customer';
+    'Customer';
   const customerPhone =
     currentOrder?.userId?.contact ||
     currentOrder?.userId?.phone ||
     currentOrder?.phone ||
-    '+91 98765 43210';
+    '';
   const customerAddress =
     [currentOrder?.address?.street, currentOrder?.address?.city, currentOrder?.address?.pin_code]
       .filter(Boolean)
-      .join(', ') || 'Customer address on record';
+      .join(', ') || '';
   const serviceName =
     currentOrder?.ServiceDetails?.serviceName ||
     currentOrder?.issuedDescription ||
-    'Emergency Plumbing Repair';
+    '';
   const serviceCategory =
-    currentOrder?.ServiceDetails?.category || 'CPVC & Piping Fix';
+    currentOrder?.ServiceDetails?.category || '';
 
   // Derived resolved payment for the modal
   const resolvedPayment = paymentDetail?.payment || paymentDetail;
@@ -380,7 +382,7 @@ export default function Verify_Plumber_work() {
                   {serviceName}
                 </h2>
                 <p className="text-xs text-white/60 truncate mt-0.5">
-                  Client: <strong className="text-white">{customerName}</strong> • {customerPhone}
+                  Client: <strong className="text-white">{customerName}</strong>{customerPhone ? ` • ${customerPhone}` : ''}
                 </p>
               </div>
             </div>

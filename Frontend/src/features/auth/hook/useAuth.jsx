@@ -3,10 +3,12 @@ import {useDispatch}  from "react-redux"
 import { setError, setLoading, setUser } from "../state/auth.slice"
 import { ForgetMail, ForgetPassword, GetMe, Login, Logout, Register, ResendMail, EditCustomerProfile } from "../service/auth.api.jsx"
 import { useEffect } from "react"
+import { useToast } from "../component/ToastPopup.jsx"
 
 export  function useAuth(){
 
     const dispatch=useDispatch()
+    const { showToast } = useToast()
 
 const handleRegister=async({FullName,email,contact, isVerifiedTech,experienceYears,
      role,password,OrderId,AddressId})=>{
@@ -59,18 +61,24 @@ finally{
 
 
 const handleResendMail=async({email})=>{
-
+ 
 
     try {
 
         dispatch(setLoading(true))
 
         const data=await ResendMail({email})
-        console.log(data);
-        dispatch(setUser(data.user))
+        console.log("ResendMail success:", data);
+        if (data?.user) dispatch(setUser(data.user))
+        return data;
     } catch (error) {
-          console.log(`Error in handleResendMail in useAuth, ${error}`);
-     
+        const errorMsg =
+            error?.response?.data?.message ||
+            error?.message ||
+            "Failed to resend verification email.";
+        console.log(`Error in handleResendMail in useAuth, ${errorMsg}`);
+        dispatch(setError(errorMsg));
+        throw error;
     }
 finally{
     dispatch(setLoading(false))
@@ -86,11 +94,17 @@ const handleForgetMail=async({email})=>{
         dispatch(setLoading(true))
 
         const data=await ForgetMail({email})
-        console.log(data);
-        dispatch(setUser(data.user))
+        console.log("ForgetMail success:", data);
+        if (data?.user) dispatch(setUser(data.user))
+        return data;
     } catch (error) {
-          console.log(`Error in handleForgetMail in useAuth, ${error}`);
-       
+        const errorMsg =
+            error?.response?.data?.message ||
+            error?.message ||
+            "Failed to send password reset email.";
+        console.log(`Error in handleForgetMail in useAuth: ${errorMsg}`);
+        dispatch(setError(errorMsg));
+        throw error;
     }
 finally{
     dispatch(setLoading(false))
@@ -104,12 +118,17 @@ const handleForgetPassword=async function ({email,NewPassword}){
         dispatch(setLoading(true))
         
         const data=await ForgetPassword({email,NewPassword})
-
-        dispatch(setUser(data.user))
+        console.log("ForgetPassword success:", data);
+        if (data?.user) dispatch(setUser(data.user))
+        return data;
     } catch (error) {
-        
-        console.log(`Error in handleForgetPassword ${error}`);
-    
+        const errorMsg =
+            error?.response?.data?.message ||
+            error?.message ||
+            "Failed to update password.";
+        console.log(`Error in handleForgetPassword in useAuth: ${errorMsg}`);
+        dispatch(setError(errorMsg));
+        throw error;
     }finally{
         dispatch(setLoading(false))
     }

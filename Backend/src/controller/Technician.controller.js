@@ -172,7 +172,17 @@ export const acceptJobController = async (req, res) => {
         const { OrderId, technicianId } = req.body;
         console.log("accept acceptController",OrderId,technicianId);
 
+        // Check Technician is technically verified
+           const IsVerifyTech=await TechnicianProfileModel.findOne({userId:req.user.id})
+
+           if(!IsVerifyTech.isVerifiedTech){
+            return res.status(400).json({
+              message:"Technician is not verified Technically"
+            })
+           }
+
         // 1. Check if the order is already accepted by another technician
+
         const orderExists = await OrderModel.findById(OrderId);
         if (!orderExists) {
             return res.status(404).json({ success: false, message: "Order not found!" });
@@ -377,7 +387,14 @@ export const VerifyPlumberWorkController=async(req,res)=>{
       const {PaymentWorkDetail,OrderId,totalPayableAmount}=req.body
         const TotalAmount=totalPayableAmount
   
-   
+     // Check plumber isVerifyTech
+     const IsVerifyTech=await TechnicianProfileModel.findOne({userId:req.user.id})
+     
+     if(!IsVerifyTech.isVerifiedTech){
+      return res.status(400).json({
+        message:"Technician is Technically not Verified"
+      })
+     }
            const images = await Promise.all(
                req.files.map(async (file) => {
                    

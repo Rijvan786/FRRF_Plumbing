@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useAuth } from '../hook/useAuth.jsx';
 import Navbar from "../../../App/Navbar.jsx";
@@ -24,13 +24,15 @@ const useGoogleFonts = () => {
 ══════════════════════════════════════════════════════════════ */
 export default function Resendmail() {
   useGoogleFonts();
+  const navigate = useNavigate();
 
-  const [email, setEmail]       = useState('');
-  const [loading, setLoading]   = useState(false);
-  const [cooldown, setCooldown] = useState(0); // 1-minute countdown
-  const [sent, setSent]         = useState(false);
-  const [visible, setVisible]   = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [email, setEmail]                         = useState('');
+  const [loading, setLoading]                     = useState(false);
+  const [cooldown, setCooldown]                   = useState(0); // 1-minute countdown
+  const [sent, setSent]                           = useState(false);
+  const [visible, setVisible]                     = useState(false);
+  const [errorMsg, setErrorMsg]                   = useState('');
+  const [showAlreadyVerifiedModal, setShowAlreadyVerifiedModal] = useState(false);
 
   const authError = useSelector((state) => state.auth?.Error);
   const { handleResendMail } = useAuth();
@@ -52,27 +54,58 @@ export default function Resendmail() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!email || !email.trim()) {
+      const msg = 'Please enter your registered email address.';
+      setErrorMsg(msg);
+      showToast({
+        type: 'warning',
+        title: 'Email Required',
+        message: msg,
+        duration: 4000,
+      });
+      return;
+    }
     if (loading  || cooldown > 0) return;
     setErrorMsg('');
     setSent(false);
     setLoading(true);
     try {
-      await handleResendMail({ email: email.trim() });
+      const res = await handleResendMail({ email: email.trim() });
       setSent(true);
       showToast({
         type: 'success',
-        message: 'Verification link resent! Please check your email inbox.',
+        title: 'Email Sent',
+        message: res?.message || 'Verification link resent! Please check your email inbox.',
         duration: 4500,
       });
       setCooldown(60); // 1 minute active timer
     } catch (err) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to resend verification email. Please try again.';
       setErrorMsg(msg);
-      showToast({
-        type: 'error',
-        message: msg,
-        duration: 4500,
-      });
+
+      const lower = msg.toLowerCase();
+      const isAlreadyVerified =
+        lower.includes('already verified') ||
+        lower.includes('already verify') ||
+        lower.includes('allready verify');
+
+      if (isAlreadyVerified) {
+        showToast({
+          type: 'info',
+          title: 'Already Verified',
+          message: 'Your account is already verified! Please proceed to login.',
+          actionText: 'Login Now',
+          onAction: () => navigate('/customer/login'),
+          duration: 6000,
+        });
+      } else {
+        showToast({
+          type: 'error',
+          title: 'Notice',
+          message: msg,
+          duration: 4500,
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -132,11 +165,37 @@ export default function Resendmail() {
             </div>
           )}
 
-          {/* Error state */}
+          {/* Error / Already Verified state */}
           {(errorMsg || authError) && (
-            <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl px-4 py-3.5 mb-6 text-left text-rose-400 text-xs font-semibold">
-              ⚠️ {errorMsg || authError}
-            </div>
+            (() => {
+              const currentErr = errorMsg || authError;
+              const isAlready =
+                currentErr.toLowerCase().includes('already verified') ||
+                currentErr.toLowerCase().includes('already verify') ||
+                currentErr.toLowerCase().includes('allready verify');
+
+              return isAlready ? (
+                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 mb-6 text-left shadow-lg">
+                  <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm mb-1">
+                    <span>✓</span>
+                    <span>Already Verified!</span>
+                  </div>
+                  <p className="text-emerald-300/80 text-xs leading-relaxed mb-3">
+                    {currentErr}
+                  </p>
+                  <Link
+                    to="/customer/login"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs transition-all shadow-md active:scale-95 no-underline"
+                  >
+                    Proceed to Login →
+                  </Link>
+                </div>
+              ) : (
+                <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl px-4 py-3.5 mb-6 text-left text-rose-400 text-xs font-semibold">
+                  ⚠️ {currentErr}
+                </div>
+              );
+            })()
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5 text-left">

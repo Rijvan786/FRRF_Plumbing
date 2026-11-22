@@ -2,19 +2,16 @@ import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import useOrder from '../hook/useOrder';
+import CentralSkeletonLoader from '../../../App/CentralSkeletonLoader.jsx';
 
 export default function PaymentSuccess() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   // ── 4-Layer Architecture ──
-  // Layer 1: GetPaymentDetail in order.api.jsx
-  // Layer 2: paymentDetail in order.slice.jsx
-  // Layer 3: handleGetPaymentDetail in useOrder.jsx
-  // Layer 4: Payment-success.jsx reads react-redux state directly
   const { handleGetPaymentDetail } = useOrder();
 
-  // Read data directly from react-redux state (checking order.slice and technician.slice fallback)
+  // Read data directly from react-redux state
   const paymentDetailData = useSelector((state) => state.order?.paymentDetail || state.technician?.paymentDetail);
   const reduxLoading = useSelector((state) => state.order?.loading || state.technician?.loading);
   const reduxUser = useSelector((state) => state.auth?.User);
@@ -32,7 +29,7 @@ export default function PaymentSuccess() {
 
   // Trigger Hook function on mount to fetch and save data in Redux Slice
   useEffect(() => {
-    if (orderId && orderId !== 'LIVE_DEMO_ORDER') {
+    if (orderId) {
       handleGetPaymentDetail(orderId).catch((err) => {
         console.warn('handleGetPaymentDetail note:', err?.message || err);
       });
@@ -43,24 +40,29 @@ export default function PaymentSuccess() {
   const payment = paymentDetailData?.payment || paymentDetailData;
   const order = payment?.Order_details || paymentDetailData?.order;
 
-  // Resolve Real Data directly from data.payment
+  // Real Data Loading Check: show skeleton if data is still fetching or not available yet
+  if ((reduxLoading || !paymentDetailData) && !payment && !order) {
+    return <CentralSkeletonLoader type="payment-success" />;
+  }
+
+  // Resolve Real Data directly from database / Redux (NO fake fallback guessing)
   const resolvedPaymentId =
     payment?.razorpay?.paymentId ||
     payment?.razorpay?.orderId ||
     paymentId ||
     payment?._id ||
-    'PAY_U0uwrYPY6vXQy8';
+    '';
 
   const resolvedOrderId =
     order?._id ||
     orderId ||
     payment?.Order_details?._id ||
-    '6afb25188c156b6ae7e09dc0';
+    '';
 
   const resolvedAmount =
     payment?.totalAmount?.amount ??
     order?.total_Amount?.amount ??
-    (queryAmount ? Number(queryAmount) : 3250);
+    (queryAmount ? Number(queryAmount) : 0);
 
   const resolvedCurrency =
     payment?.totalAmount?.currency ||
@@ -71,52 +73,52 @@ export default function PaymentSuccess() {
 
   // Service Details from order.ServiceDetails
   const serviceDetails = order?.ServiceDetails;
-  console.log(serviceDetails)
-  const resolvedService = serviceDetails?.serviceName || 'Full Setup / Renovation';
-  const resolvedCategory = serviceDetails?.category || 'Full Setup';
-  const baseServiceFee =  serviceDetails?.price?.amount || 250;
-  const estimatedTime = serviceDetails?.EstimatedTimeMinutes || 60;
+  const resolvedService = serviceDetails?.serviceName || order?.issuedDescription || 'Plumbing Service';
+  const resolvedCategory = serviceDetails?.category || '';
+  const baseServiceFee = serviceDetails?.price?.amount || serviceDetails?.visitCharge || 0;
+  const estimatedTime = serviceDetails?.EstimatedTimeMinutes || null;
   const serviceImageUrl = serviceDetails?.serviceImg?.[0]?.url;
 
   // Customer Information from payment.user or order.userId
   const customerUser = payment?.user || order?.userId || reduxUser;
-  const resolvedCustomer = customerUser?.FullName || 'Rahul';
-  const resolvedEmail = customerUser?.email || 'Rahul@gmail.com';
-  const resolvedPhone = customerUser?.contact || '+91 85965 87482';
+  const resolvedCustomer = customerUser?.FullName || customerUser?.name || '';
+  const resolvedEmail = customerUser?.email || '';
+  const resolvedPhone = customerUser?.contact || customerUser?.phone || '';
 
   // Technician Information from order.technicianId
   const techPartner = order?.technicianId;
   const resolvedTechnician =
     techPartner?.userId?.FullName ||
     techPartner?.FullName ||
-    'Master Certified Plumber';
-  const techExperience = techPartner?.experienceYears || 1;
-  const techRating = techPartner?.rating || 5;
+    techPartner?.name ||
+    '';
+  const techExperience = techPartner?.experienceYears || null;
+  const techRating = techPartner?.rating || null;
   const techSkills = Array.isArray(techPartner?.skills)
     ? techPartner.skills.join(', ')
-    : techPartner?.skills || 'Plumbing & Pipe Repair';
-  const techCity = techPartner?.permanentAddress?.city || 'Burhanpur';
+    : techPartner?.skills || '';
+  const techCity = techPartner?.permanentAddress?.city || techPartner?.city || '';
 
   // Address Information from order.address
   const addressObj = order?.address;
-  const addressLabel = addressObj?.label || 'Home';
+  const addressLabel = addressObj?.label || 'Service Address';
   const resolvedAddress =
     [addressObj?.street, addressObj?.city, addressObj?.pin_code]
       .filter(Boolean)
-      .join(', ') || 'Phopnar kalan, Buhranpur - 450431';
+      .join(', ');
 
   // Work specifications & Extra charges
   const resolvedOtherWork =
     payment?.accordingToWork ||
     order?.PaymentWorkDetail ||
-    order?.issueDescription ||
-    'deal done by technician Payment 10000';
+    '';
 
   const extraWorkAmount = Math.max(0, Number(resolvedAmount) - Number(baseServiceFee));
 
   const resolvedIssueDesc =
     order?.issueDescription ||
-    'Inspection of home and finalization of plumbing setup';
+    order?.issuedDescription ||
+    '';
 
   const paymentMode = (payment?.PaymentType || paymentTypeParam || 'online').toLowerCase();
   const isCash = paymentMode === 'cash';
@@ -335,29 +337,33 @@ export default function PaymentSuccess() {
           </div>
 
           {/* ── Assigned Certified Technician Card ── */}
-          <div className="bg-white/5 border border-white/8 rounded-xl p-3.5 sm:p-4 text-xs">
-            <span className="text-white/40 text-[9px] sm:text-[10px] uppercase font-bold block mb-1.5">
-              Certified Technician Partner
-            </span>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-sm font-bold text-cyan-300">
-                  👨‍🔧
-                </div>
-                <div>
-                  <h5 className="font-bold text-white text-xs sm:text-sm">
-                    {resolvedTechnician}
-                  </h5>
-                  <p className="text-[10px] sm:text-[11px] text-white/50">
-                    {techExperience} Year Exp • {techCity} Operating Hub • Skills: {techSkills}
-                  </p>
-                </div>
-              </div>
-              <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded-full self-start sm:self-center">
-                ★ {techRating}.0 Top Rated Partner
+          {resolvedTechnician && (
+            <div className="bg-white/5 border border-white/8 rounded-xl p-3.5 sm:p-4 text-xs">
+              <span className="text-white/40 text-[9px] sm:text-[10px] uppercase font-bold block mb-1.5">
+                Certified Technician Partner
               </span>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-sm font-bold text-cyan-300">
+                    👨‍🔧
+                  </div>
+                  <div>
+                    <h5 className="font-bold text-white text-xs sm:text-sm">
+                      {resolvedTechnician}
+                    </h5>
+                    <p className="text-[10px] sm:text-[11px] text-white/50">
+                      {[techExperience ? `${techExperience} Year Exp` : null, techCity ? `${techCity} Operating Hub` : null, techSkills ? `Skills: ${techSkills}` : null].filter(Boolean).join(' • ')}
+                    </p>
+                  </div>
+                </div>
+                {techRating && (
+                  <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded-full self-start sm:self-center">
+                    ★ {techRating}.0 Top Rated Partner
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* ── 90-Day Protection Guarantee Badge ── */}
           <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 flex items-start sm:items-center gap-3 sm:gap-3.5">

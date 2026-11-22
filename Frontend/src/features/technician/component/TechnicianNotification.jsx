@@ -10,6 +10,7 @@ import {
   dismissNotification,
   setNotifications,
 } from '../state/technician.slice.jsx';
+import CentralSkeletonLoader from '../../../App/CentralSkeletonLoader.jsx';
 
 export default function TechnicianNotification() {
   const navigate = useNavigate();
@@ -20,6 +21,7 @@ export default function TechnicianNotification() {
   // ── 4-Layer Architecture: Direct Redux Selectors (Layer 3: State) ──
   const reduxTechnician = useSelector((state) => state.technician?.technician || state.technician?.tech);
   const reduxNotifications = useSelector((state) => state.technician?.notifications || []);
+  const reduxLoading = useSelector((state) => state.technician?.loading || false);
   const newJobOrderId = useSelector((state) => state.technician?.newJobOrderId);
   const reduxUser = useSelector((state) => state.auth?.User);
 
@@ -61,6 +63,10 @@ export default function TechnicianNotification() {
 
   const handleAcceptAndDispatch = async (item) => {
     const oId = item.orderId || item.OrderId || item.id;
+    if (!oId) {
+      showToast({ type: 'warning', message: 'Order ID is missing.' });
+      return;
+    }
     try {
       setAcceptingId(item.id || oId);
       handleMarkAsRead(item.id);
@@ -76,7 +82,7 @@ export default function TechnicianNotification() {
         [item.id]: 'Accepted',
       }));
       dispatch(markNotificationAccepted(oId));
-      navigate(`/technician/tracking/${oId || 'LIVE_DEMO_ORDER'}`);
+      navigate(`/technician/tracking/${oId}`);
     } catch (err) {
       const errMsg = err?.response?.data?.message || err?.message || '';
       const isAlreadyAccepted =
@@ -92,7 +98,7 @@ export default function TechnicianNotification() {
         alert('⚠️ This job was already accepted by another technician!');
       } else {
         console.warn('Accept job in notification:', errMsg);
-        navigate(`/technician/tracking/${oId || 'LIVE_DEMO_ORDER'}`);
+        navigate(`/technician/tracking/${oId}`);
       }
     } finally {
       setAcceptingId(null);
@@ -122,6 +128,10 @@ export default function TechnicianNotification() {
     if (filter === 'urgent') return n.urgent;
     return true;
   });
+
+  if (reduxLoading && pendingNotifications.length === 0) {
+    return <CentralSkeletonLoader type="notification" count={3} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#070E1A] text-white font-['Plus_Jakarta_Sans',sans-serif] selection:bg-cyan-500/30 selection:text-cyan-300 relative overflow-x-hidden">
@@ -295,8 +305,10 @@ export default function TechnicianNotification() {
                       <p className="text-[10px] uppercase font-bold text-white/50 tracking-wider mb-1">
                         Customer
                       </p>
-                      <p className="font-bold text-white text-xs sm:text-sm">{item.customer || 'Resident'}</p>
-                      <p className="font-mono text-[11px] sm:text-xs text-white/60 mt-0.5">{item.phone || '+91 98260 12345'}</p>
+                      <p className="font-bold text-white text-xs sm:text-sm">{item.customer || 'Customer'}</p>
+                      {item.phone && (
+                        <p className="font-mono text-[11px] sm:text-xs text-white/60 mt-0.5">{item.phone}</p>
+                      )}
                     </div>
 
                     <div className="bg-white/5 border border-white/10 rounded-2xl p-3 sm:p-3.5">
@@ -304,7 +316,7 @@ export default function TechnicianNotification() {
                         Estimated Service Fee
                       </p>
                       <p className="font-black text-emerald-400 text-base sm:text-lg">
-                        {item.estimatedPrice || (item.amount ? `₹${item.amount}` : '₹500')}
+                        {item.estimatedPrice || (item.amount ? `₹${item.amount}` : '')}
                       </p>
                       <p className="text-[10px] text-emerald-400/80 font-medium mt-0.5">Instant credit on job completion</p>
                     </div>
@@ -316,17 +328,19 @@ export default function TechnicianNotification() {
                       Reported Plumbing Problem
                     </p>
                     <p className="text-xs sm:text-sm text-cyan-300 font-semibold mb-2 leading-relaxed">
-                      {item.serviceType || 'Emergency Plumbing Repair Needed'}
+                      {item.serviceType || 'Emergency Plumbing Repair'}
                     </p>
 
                     <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1.5 text-xs text-white/60 pt-2.5 border-t border-white/10">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span>📍</span>
-                        <span className="truncate">{item.location || 'Local Residential Area'}</span>
+                        <span className="truncate">{item.location || 'Customer Location'}</span>
                       </div>
-                      <span className="px-2 py-0.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[11px] sm:text-xs font-bold rounded-lg shrink-0 self-start xs:self-auto">
-                        {item.distance || '2.0 km away'}
-                      </span>
+                      {item.distance && (
+                        <span className="px-2 py-0.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[11px] sm:text-xs font-bold rounded-lg shrink-0 self-start xs:self-auto">
+                          {item.distance}
+                        </span>
+                      )}
                     </div>
                   </div>
 

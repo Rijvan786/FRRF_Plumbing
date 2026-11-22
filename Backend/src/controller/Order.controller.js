@@ -32,14 +32,17 @@ export async function CreateOrderController(req, res) {
       });
     }
     console.log(service_Data.category);
-    let total_Amount
-    if(service_Data.category === 'Full Setup'){
-        total_Amount=service_Data.visitCharge
-    }
-   else{
-     total_Amount=service_Data.price.amount
-   }
-  console.log("total-amount",total_Amount);
+    // Only VisitingCharge add firstly order  
+    let total_Amount=service_Data.visitCharge
+
+
+  //   if(service_Data.category === 'Full Setup'){
+  //       total_Amount=service_Data.visitCharge
+  //   }
+  //  else{
+  //    total_Amount=service_Data.price.amount
+  //  }
+  // console.log("total-amount",total_Amount);
   
     
 

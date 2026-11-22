@@ -5,6 +5,7 @@ import { useRazorpay } from 'react-razorpay';
 import { useOrder } from '../hook/useOrder.jsx';
 import { GetIdS } from '../../order/service/order.api.jsx';
 import { useToast } from '../../auth/component/ToastPopup.jsx';
+import CentralSkeletonLoader from '../../../App/CentralSkeletonLoader.jsx';
 
 export default function Payment() {
   const { OrderId } = useParams();
@@ -20,7 +21,7 @@ export default function Payment() {
   const [orderData, setOrderData] = useState(null);
   const [loadingOrder, setLoadingOrder] = useState(true);
   const [otherWork, setOtherWork] = useState('');
-  const [serviceBaseAmount, setServiceBaseAmount] = useState(500);
+  const [serviceBaseAmount, setServiceBaseAmount] = useState(0);
   const [extraAmount, setExtraAmount] = useState(0);
   const [paymentType, setPaymentType] = useState('online'); // 'online' | 'cash'
   const [isProcessing, setIsProcessing] = useState(false);
@@ -35,19 +36,21 @@ export default function Payment() {
     async function fetchOrder() {
       try {
         setLoadingOrder(true);
-        if (OrderId && OrderId !== 'LIVE_DEMO_ORDER') {
+        if (OrderId) {
           const res = await GetIdS({ OrderId });
           if (isMounted && res?.order) {
             setOrderData(res.order);
-            const baseAmt = res.order?.total_Amount?.amount || 500;
+            const baseAmt = res.order?.total_Amount?.amount || res.order?.ServiceDetails?.price?.amount || res.order?.ServiceDetails?.visitCharge || 0;
             setServiceBaseAmount(Number(baseAmt));
-            if (res.order?.issuedDescription) {
+            if (res.order?.PaymentWorkDetail) {
+              setOtherWork(res.order.PaymentWorkDetail);
+            } else if (res.order?.issuedDescription) {
               setOtherWork(res.order.issuedDescription);
             }
           }
         }
       } catch (err) {
-        console.warn('Could not fetch order, using fallback demo state:', err?.message || err);
+        console.warn('Could not fetch order:', err?.message || err);
       } finally {
         if (isMounted) setLoadingOrder(false);
       }
@@ -58,6 +61,10 @@ export default function Payment() {
     };
   }, [OrderId]);
 
+  if (loadingOrder && !orderData) {
+    return <CentralSkeletonLoader type="payment" />;
+  }
+
   // Razorpay Checkout handler
   const handleCheckout = (createdOrder, paymentDoc) => {
     return new Promise((resolve, reject) => {
@@ -65,11 +72,11 @@ export default function Payment() {
         const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID;
 
         const customerName =
-          orderData?.userId?.FullName || reduxUser?.FullName || 'Valued Customer';
+          orderData?.userId?.FullName || reduxUser?.FullName || '';
         const customerEmail =
-          orderData?.userId?.email || reduxUser?.email || 'customer@frrfplumbing.com';
+          orderData?.userId?.email || reduxUser?.email || '';
         const customerContact =
-          orderData?.userId?.contact || reduxUser?.contact || '9876543210';
+          orderData?.userId?.contact || reduxUser?.contact || '';
 
         const options = {
           key: razorpayKey,
@@ -165,7 +172,7 @@ export default function Payment() {
 
       // 1. Hit API to create payment order ({ OrderId, accordingtowork, amount, payment_type })
       const payload = {
-        OrderId: OrderId || orderData?._id || 'LIVE_DEMO_ORDER',
+        OrderId: OrderId || orderData?._id || '',
         accordingToWork: otherWork.trim(),
         amount: totalAmount,
         PaymentType: paymentType,
@@ -291,11 +298,13 @@ export default function Payment() {
                 Service Order Details
               </span>
               <h2 className="font-['Space_Grotesk',sans-serif] font-black text-base sm:text-xl md:text-2xl text-white mt-0.5 truncate">
-                {orderData?.ServiceDetails?.serviceName || 'Emergency Plumbing Repair'}
+                {orderData?.ServiceDetails?.serviceName || orderData?.issuedDescription || 'Plumbing Service'}
               </h2>
-              <span className="inline-block mt-1 bg-white/5 text-white/60 text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full border border-white/10 truncate max-w-full">
-                {orderData?.ServiceDetails?.category || 'General Plumbing & Fittings'}
-              </span>
+              {orderData?.ServiceDetails?.category && (
+                <span className="inline-block mt-1 bg-white/5 text-white/60 text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full border border-white/10 truncate max-w-full">
+                  {orderData.ServiceDetails.category}
+                </span>
+              )}
             </div>
 
             <div className="text-left xs:text-right shrink-0">
@@ -311,11 +320,13 @@ export default function Payment() {
             <div className="bg-white/5 border border-white/8 rounded-xl p-3 sm:p-3.5 min-w-0">
               <span className="text-white/40 text-[9px] sm:text-[10px] uppercase font-bold block mb-0.5">Client</span>
               <p className="font-bold text-white text-xs sm:text-sm truncate">
-                {orderData?.userId?.FullName || reduxUser?.FullName || 'Valued Customer'}
+                {orderData?.userId?.FullName || reduxUser?.FullName || 'Client'}
               </p>
-              <p className="text-white/60 font-mono text-[11px] sm:text-xs mt-0.5 truncate">
-                📞 {orderData?.userId?.contact || reduxUser?.contact || '+91 98765 43210'}
-              </p>
+              {(orderData?.userId?.contact || reduxUser?.contact) && (
+                <p className="text-white/60 font-mono text-[11px] sm:text-xs mt-0.5 truncate">
+                  📞 {orderData?.userId?.contact || reduxUser?.contact}
+                </p>
+              )}
             </div>
 
             <div className="bg-white/5 border border-white/8 rounded-xl p-3 sm:p-3.5 min-w-0">

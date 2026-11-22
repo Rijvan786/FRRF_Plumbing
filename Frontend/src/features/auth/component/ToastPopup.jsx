@@ -29,12 +29,14 @@ export function formatFriendlyMessage(rawMsg, type = 'info') {
   }
 
   // Authentication & Credentials
+  if (lower.includes('user not found') || lower.includes('user is not found')) {
+    return "We couldn't find an account registered with that email address. Please check your email and try again.";
+  }
   if (
     lower.includes('invalid credentials') ||
     lower.includes('password does not match') ||
     lower.includes('incorrect password') ||
     lower.includes('wrong password') ||
-    lower.includes('user not found') ||
     lower.includes('no user') ||
     lower.includes('email or password')
   ) {
@@ -62,6 +64,9 @@ export function formatFriendlyMessage(rawMsg, type = 'info') {
   }
 
   // Verification
+  if (lower.includes('already verified') || lower.includes('already verify') || lower.includes('allready verify')) {
+    return 'Your account is already verified! Please proceed to login.';
+  }
   if (lower.includes('not verified') || lower.includes('verification pending')) {
     return 'Your profile is pending verification by our team. We will notify you as soon as it is approved!';
   }

@@ -6,6 +6,7 @@ import { setUser } from '../../auth/state/auth.slice.jsx';
 import { useOrder } from '../hook/useOrder.jsx';
 import { useListenPlumber } from '../hook/useListenPlumber.jsx';
 import { useToast } from '../../auth/component/ToastPopup.jsx';
+import CentralSkeletonLoader from '../../../App/CentralSkeletonLoader.jsx';
 
 /* ── Inline Feather/Lucide Icon Components (Zero-Dependency & Pixel-Crisp) ── */
 const Calendar = ({ size = 18, className = '' }) => (
@@ -217,16 +218,16 @@ const formatRealOrder = (order) => {
 
   // Technician details
   const technician = order.technicianId && typeof order.technicianId === 'object' ? {
-    name: order.technicianId.FullName || order.technicianId.name || 'Certified Master Plumber',
-    badge: 'Master Plumber (License Verified)',
-    rating: '4.9 ★',
-    phone: order.technicianId.contact || order.technicianId.phone || '+91 98260 12345',
+    name: order.technicianId.FullName || order.technicianId.name || 'Assigned Technician',
+    badge: 'Master Plumber',
+    rating: order.technicianId.rating ? `${order.technicianId.rating} ★` : '',
+    phone: order.technicianId.contact || order.technicianId.phone || '',
     eta: 'En Route (Live GPS)',
   } : {
     name: 'Auto-Dispatching Plumber',
-    badge: 'Verifying nearest master technician',
-    rating: '5.0 ★',
-    phone: '+91 98260 12345',
+    badge: 'Assigning nearest technician',
+    rating: '',
+    phone: '',
     eta: 'Estimated arrival in 15-30 mins',
   };
 
@@ -321,19 +322,19 @@ export default function CustomerProfile() {
   const [addressEditForm, setAddressEditForm] = useState({
     label: 'Home',
     street: '',
-    city: 'Burhanpur',
-    pin_code: '450445',
+    city: '',
+    pin_code: '',
     landmark: '',
     longitude: '',
     latitude: '',
   });
   // Derived customer service address directly from Redux / form state
   const addresses = useMemo(() => {
-    const primaryStreet = addressEditForm.street || orderWithUser?.address?.street || 'Registered Home Address';
-    const primaryCity = addressEditForm.city || orderWithUser?.address?.city || userData.city || 'Burhanpur';
-    const primaryPin = addressEditForm.pin_code || orderWithUser?.address?.pin_code || '450445';
+    const primaryStreet = addressEditForm.street || orderWithUser?.address?.street || '';
+    const primaryCity = addressEditForm.city || orderWithUser?.address?.city || userData.city || '';
+    const primaryPin = addressEditForm.pin_code || orderWithUser?.address?.pin_code || '';
     const primaryLabel = addressEditForm.label || orderWithUser?.address?.label || 'Home';
-    const primaryLandmark = addressEditForm.landmark || orderWithUser?.address?.landmark || 'Primary Dispatch Point';
+    const primaryLandmark = addressEditForm.landmark || orderWithUser?.address?.landmark || '';
 
     return [
       {
@@ -341,9 +342,9 @@ export default function CustomerProfile() {
         type: `${primaryLabel} (Primary Residence)`,
         isDefault: true,
         name: userData.FullName,
-        phone: userData.contact || '+91 98765 43210',
+        phone: userData.contact || '',
         addressLine: primaryStreet,
-        cityState: `${primaryCity}${primaryPin ? ` - ${primaryPin}` : ''}`,
+        cityState: primaryCity ? `${primaryCity}${primaryPin ? ` - ${primaryPin}` : ''}` : '',
         landmark: primaryLandmark,
       },
     ];
@@ -364,7 +365,7 @@ export default function CustomerProfile() {
     name: '',
     email: '',
     phone: '',
-    emergencyPhone: '+91 98260 12345',
+    emergencyPhone: '',
     street: '',
     city: '',
     pin_code: '',
@@ -394,14 +395,14 @@ export default function CustomerProfile() {
       email: userData.email,
       phone: userData.contact,
       street: addr.street || '',
-      city: userData.city || addr.city || 'Burhanpur',
-      pin_code: addr.pin_code || '450445',
+      city: userData.city || addr.city || '',
+      pin_code: addr.pin_code || '',
     }));
     setAddressEditForm({
       label: addr.label || 'Home',
       street: addr.street || '',
-      city: userData.city || addr.city || 'Burhanpur',
-      pin_code: addr.pin_code || '450445',
+      city: userData.city || addr.city || '',
+      pin_code: addr.pin_code || '',
       landmark: addr.landmark || '',
       longitude: addr.location?.coordinates?.[0] !== undefined ? addr.location.coordinates[0] : '',
       latitude: addr.location?.coordinates?.[1] !== undefined ? addr.location.coordinates[1] : '',
@@ -558,8 +559,8 @@ export default function CustomerProfile() {
       setIsSavingAddress(true);
       await handleEditCustomerProfile({
         street: addressEditForm.street.trim(),
-        city: addressEditForm.city ? addressEditForm.city.trim() : 'Burhanpur',
-        pin_code: addressEditForm.pin_code ? addressEditForm.pin_code.trim() : '450445',
+        city: addressEditForm.city ? addressEditForm.city.trim() : '',
+        pin_code: addressEditForm.pin_code ? addressEditForm.pin_code.trim() : '',
         label: addressEditForm.label || 'Home',
         longitude: addressEditForm.longitude !== '' ? Number(addressEditForm.longitude) : undefined,
         latitude: addressEditForm.latitude !== '' ? Number(addressEditForm.latitude) : undefined,
@@ -576,6 +577,10 @@ export default function CustomerProfile() {
       setIsSavingAddress(false);
     }
   };
+
+  if (isLoadingApi && !reduxUser) {
+    return <CentralSkeletonLoader type="profile" />;
+  }
 
   return (
     <div className="min-h-screen bg-[#070E1A] text-white font-['Plus_Jakarta_Sans',sans-serif] selection:bg-cyan-500/30 selection:text-cyan-300 relative overflow-x-hidden">
@@ -950,10 +955,7 @@ export default function CustomerProfile() {
                   </h3>
 
                   {reduxLoading ? (
-                    <div className="bg-[#070E1A]/85 border border-white/8 rounded-2xl p-8 text-center animate-pulse">
-                      <div className="w-10 h-10 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                      <p className="text-sm text-cyan-300 font-bold">Loading your real bookings...</p>
-                    </div>
+                    <CentralSkeletonLoader type="card" count={2} />
                   ) : filteredBookings.length === 0 ? (
                     <div className="bg-[#070E1A]/85 border border-white/8 rounded-2xl p-10 text-center">
                       <p className="text-4xl mb-3">💧</p>

@@ -81,19 +81,25 @@ export default function ForgetPassword() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!identifier || !identifier.trim()) {
+      const msg = 'Please enter your registered email address.';
+      setErrorMsg(msg);
+      showToast({ type: 'warning', title: 'Email Required', message: msg, duration: 4000 });
+      return;
+    }
     if (loading || cooldown > 0) return;
     setErrorMsg('');
 
     if (password !== confirmPw) {
       const msg = 'Passwords do not match. Please verify both fields.';
       setErrorMsg(msg);
-      showToast({ type: 'warning', message: msg });
+      showToast({ type: 'warning', title: 'Password Mismatch', message: msg, duration: 4000 });
       return;
     }
     if (password.length < 6) {
       const msg = 'Password should be at least 6 characters.';
       setErrorMsg(msg);
-      showToast({ type: 'warning', message: msg });
+      showToast({ type: 'warning', title: 'Password Too Short', message: msg, duration: 4000 });
       return;
     }
 
@@ -106,6 +112,7 @@ export default function ForgetPassword() {
       setSuccess(true);
       showToast({
         type: 'success',
+        title: 'Password Updated',
         message: 'Password updated successfully! Redirecting you to login...',
         duration: 3500,
       });
@@ -118,6 +125,7 @@ export default function ForgetPassword() {
       setErrorMsg(msg);
       showToast({
         type: 'error',
+        title: 'Update Failed',
         message: msg,
         duration: 4500,
       });

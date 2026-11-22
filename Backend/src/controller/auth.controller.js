@@ -208,11 +208,11 @@ export async function ResendMailController(req, res) {
       });
     }
 
-    const user = await UserModel.findOne({ email });
-
+    const user = await UserModel.findOne({ email:email });
+    
     // Protect privacy: uniform response even if user doesn't exist
     if (!user) {
-      return res.status(200).json({
+      return res.status(404).json({
         success: true,
         message:
           "If this email is registered and unverified, a verification link has been sent.",
@@ -634,6 +634,7 @@ await UpdateuserId(user,OrderId)
 export async function ResetPasswordMailController(req, res) {
   try {
     const { email } = req.body;
+    console.log(email,"ResetepasswordMail");
 
     if (!email) {
       return res.status(400).json({
@@ -670,12 +671,12 @@ export async function ResetPasswordMailController(req, res) {
     const resetUrl = `${frontendBaseUrl}/forget-password?token=${resetToken}&email=${encodeURIComponent(user.email)}`;
 
     // ── Product-level modern HTML email template ──
-    // const emailHtml = resetPasswordEmail({
-    //   FullName: user.FullName,
-    //   email: user.email,
-    //   role: user.role,
-    //   resetUrl,
-    // });
+    const emailHtml = resetPasswordEmail({
+      FullName: user.FullName,
+      email: user.email,
+      role: user.role,
+      resetUrl,
+    });
 
     const emailSubject =
       user.role === "technician"
@@ -687,7 +688,6 @@ export async function ResetPasswordMailController(req, res) {
       email: user.email,
       subject: emailSubject,
       subject_line: emailSubject,
-      text: `Hello ${user.FullName},\n\nWe received a request to reset your FRRF Plumbing password.\n\nPlease click the link below to set a new password:\n${resetUrl}\n\nNote: This link will expire in 1 hour under our Work 1st Security Guard.\n\nIf you did not request a password reset, please ignore this email.\n\n— FRRF Plumbing Security Team`,
       html: emailHtml,
     });
 
@@ -699,7 +699,6 @@ export async function ResetPasswordMailController(req, res) {
       success: true,
       message:
         "Password reset link sent to your email successfully. Please check your inbox or spam folder.",
-      resetUrl: process.env.NODE_ENV === "development" ? resetUrl : undefined,
     });
   } catch (error) {
     console.error("❌ ResetPasswordMail Error:", error.message);

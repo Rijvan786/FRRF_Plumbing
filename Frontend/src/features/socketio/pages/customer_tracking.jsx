@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useTrackSocket, calculateDistanceKm } from '../hook/usetrack.js';
 import { useToast } from '../../auth/component/ToastPopup.jsx';
+import CentralSkeletonLoader from '../../../App/CentralSkeletonLoader.jsx';
 
 export default function CustomerTracking() {
   const { OrderId: routeOrderId } = useParams();
@@ -21,17 +22,19 @@ export default function CustomerTracking() {
     distanceKm: trackedDistance,
     orderData,
   } = trackState;
-console.log(orderData);
-  // Resolve active Order ID
-  const activeOrderId =
-    routeOrderId ||
-    orderData?._id ||
-    (Array.isArray(reduxOrders) && reduxOrders[0]?._id) ||
-    'LIVE_DEMO_ORDER';
-
-  // Activate Tracking Hook (fetches order + listens on Socket.IO)
-  useTrackSocket({ OrderId: activeOrderId });
-
+      useEffect(() => {
+    const handleResize = () => {
+      if (leafletMapRef.current) {
+        leafletMapRef.current.invalidateSize();
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+    };
+  }, []);
   // 1. Effective Customer Coordinates from Database Order
   const effectiveCustCoords = useMemo(() => {
     if (customerLocation?.latitude && customerLocation?.longitude) {
@@ -218,20 +221,23 @@ console.log(orderData);
     map.panTo(effectiveTechCoords, { animate: true, duration: 0.8 });
   }, [effectiveTechCoords, liveKmDistance, orderStatus, orderData]);
 
+  // Resolve active Order ID
+  const activeOrderId =
+    routeOrderId ||
+    orderData?._id ||
+    (Array.isArray(reduxOrders) && reduxOrders[0]?._id) ||
+    '';
+
+  // Activate Tracking Hook (fetches order + listens on Socket.IO)
+  useTrackSocket({ OrderId: activeOrderId });
+
+  // Loading skeleton when orderData is not yet populated
+  if (!orderData) {
+    return <CentralSkeletonLoader type="tracking" />;
+  }
+
   // Invalidate Leaflet map size on screen resize or device orientation change
-      useEffect(() => {
-    const handleResize = () => {
-      if (leafletMapRef.current) {
-        leafletMapRef.current.invalidateSize();
-      }
-    };
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('orientationchange', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('orientationchange', handleResize);
-    };
-  }, []);
+
 
   // Map Controls: Recenter and Zoom strictly on Plumber
   const handleRecenter = () => {
@@ -254,11 +260,11 @@ console.log(orderData);
     orderData?.issuedDescription ||
     'Plumbing Service';
 
-  const displayCategory = orderData?.ServiceDetails?.category || 'General Repair';
+  const displayCategory = orderData?.ServiceDetails?.category || '';
   const displayAddress =
     [orderData?.address?.street, orderData?.address?.city, orderData?.address?.pin_code]
       .filter(Boolean)
-      .join(', ') || 'Service Address on Record';
+      .join(', ') || '';
 
   const techObj =
     orderData?.technicianId && typeof orderData.technicianId === 'object'
@@ -275,7 +281,7 @@ console.log(orderData);
     techUser.name ||
     techObj.FullName ||
     techObj.name ||
-    (orderData?.technicianId ? 'Assigned Master Plumber' : 'Dispatching Technician...');
+    (orderData?.technicianId ? 'Assigned Technician' : 'Dispatching Technician...');
 
   const technicianPhone =
     techUser.contact ||
@@ -284,8 +290,8 @@ console.log(orderData);
     techObj.phone ||
     '';
 
-  const technicianRating = techObj.rating ? `${techObj.rating} ★` : '5.0 ★';
-  const technicianExperience = techObj.experienceYears ? `${techObj.experienceYears} Yrs Exp` : 'Licensed Master Technician';
+  const technicianRating = techObj.rating ? `${techObj.rating} ★` : null;
+  const technicianExperience = techObj.experienceYears ? `${techObj.experienceYears} Yrs Exp` : null;
 
   return (
     <div

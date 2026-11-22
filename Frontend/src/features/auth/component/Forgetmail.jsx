@@ -53,6 +53,17 @@ export default function Forgetmail() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!email || !email.trim()) {
+      const msg = 'Please enter your registered email address.';
+      setErrorMsg(msg);
+      showToast({
+        type: 'warning',
+        title: 'Email Required',
+        message: msg,
+        duration: 4000,
+      });
+      return;
+    }
     if (loading || authLoading || cooldown > 0) return;
     setErrorMsg('');
     setSent(false);
@@ -62,6 +73,7 @@ export default function Forgetmail() {
       setSent(true);
       showToast({
         type: 'success',
+        title: 'Reset Link Sent',
         message: 'Password reset link sent! Please check your email inbox to proceed.',
         duration: 4500,
       });
@@ -71,6 +83,7 @@ export default function Forgetmail() {
       setErrorMsg(msg);
       showToast({
         type: 'error',
+        title: 'Reset Failed',
         message: msg,
         duration: 4500,
       });
