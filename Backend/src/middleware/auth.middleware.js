@@ -87,12 +87,17 @@ export async function AuthenticateAdmin(req,res,next){
             const decoded=jwt.verify(token,Config.JWT_SECRET)
             req.user=decoded
             console.log(req.user,"Hey");
+            
+    const allowedRoles=["admin","staff"]
        
-       if(req.user.role !== "admin"){
-        return res.status(400).json({
-            message:"Bad request Access denied"
-        })
-       }
+      
+
+if (!allowedRoles.includes(req.user?.role)) {
+  return res.status(403).json({
+    success: false,
+    message: "Access denied: Only Admin & Staff is allow",
+  });
+}
        
             next()
         
