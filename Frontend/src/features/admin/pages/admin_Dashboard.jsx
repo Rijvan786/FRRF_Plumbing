@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { usepulmberService } from "../hook/useplumberservice.jsx";
+import { usePlumberService } from "../hook/useplumberservice.jsx";
 import CreateService from "../components/createService.jsx";
 import { useAuth } from "../../auth/hook/useAuth.jsx";
 import { useToast } from "../../auth/component/ToastPopup.jsx";
+import PhoneInputPkg from "react-phone-input-2";
+import "react-phone-input-2/lib/style.css"
+
+
+const PhoneInput=PhoneInputPkg.default ?? PhoneInputPkg;
 
 /* ── Inline SVG Icons ── */
 const LogOutIcon = ({ className = "w-4 h-4" }) => (
@@ -229,7 +234,9 @@ export default function AdminDashboard() {
     handleGetVerifiedTechnician,
     handleGetUnVerifiedTechnician,
     handleRemoveService,
-  } = usepulmberService();
+    handleAddStaff
+
+  } = usePlumberService();
 
   // Helper function to map raw service object into UI card format
   const mapServiceItem = (item) => {
@@ -394,7 +401,7 @@ export default function AdminDashboard() {
         t.specialization?.toLowerCase().includes(query),
     );
   }, [techFilter, verifiedTechs, unVerifiedTechs, allTechs, searchTerm]);
-  console.log(activeTechList);
+ 
   // Fetch real services from backend via handleGetallService() (which saves to Redux)
   const fetchRealServices = async () => {
     try {
@@ -521,42 +528,92 @@ export default function AdminDashboard() {
     }
   };
 
-  // Add Staff Form -> Stored in Redux
+  // Add Staff Form (6 fields: FullName, email, contact, role, zone, password)
   const [staffForm, setStaffForm] = useState({
-    name: "",
-    phone: "",
-    role: "Technician",
-    zone: "Indore Central",
+    FullName: "",
+    email: "",
+    contact: "",
+    role: "staff",
+    zone: "",
+    password: "",
   });
+  const [addingStaff, setAddingStaff] = useState(false);
+  const [staffError, setStaffError] = useState("");
+  const [showStaffPassword, setShowStaffPassword] = useState(false);
 
-  const onAddStaffSubmit = (e) => {
+  const handlePhoneChange = (value) => {
+    setStaffError("");
+    setStaffForm((prev) => ({ ...prev, contact:"+"+ value }));
+  };
+
+  const onAddStaffSubmit = async (e) => {
     e.preventDefault();
-    if (!staffForm.name || !staffForm.phone) {
-      showToast("Please enter Staff Name and Phone", "error");
+    setStaffError("");
+
+    if (!staffForm.FullName || !staffForm.FullName.trim()) {
+      const msg = "Please enter Staff Full Name.";
+      setStaffError(msg);
+      showToast(msg, "error");
       return;
     }
-    const newTech = {
-      id: `tech-${Date.now()}`,
-      fullName: staffForm.name,
-      phone: staffForm.phone,
-      email: `${staffForm.name.toLowerCase().replace(/\s+/g, "")}@frrf.com`,
-      city: staffForm.zone,
-      registeredAt: "Just now",
-      experienceYears: 5,
-      specialization: staffForm.role,
-      isVerifiedTech: true,
-      rating: 5.0,
-    };
+    if (!staffForm.email || !staffForm.email.trim()) {
+      const msg = "Please enter a valid Email Address.";
+      setStaffError(msg);
+      showToast(msg, "error");
+      return;
+    }
+    if (!staffForm.contact || !String(staffForm.contact).trim()) {
+      const msg = "Please enter a valid Contact Number.";
+      setStaffError(msg);
+      showToast(msg, "error");
+      return;
+    }
+    if (!staffForm.password || staffForm.password.length < 6) {
+      const msg = "Password must be at least 6 characters long.";
+      setStaffError(msg);
+      showToast(msg, "error");
+      return;
+    }
 
-    setTodaysTechs((prev) => [newTech, ...prev]);
-    showToast(`Staff member "${staffForm.name}" added to Redux state!`);
-    setShowAddStaffModal(false);
-    setStaffForm({
-      name: "",
-      phone: "",
-      role: "Technician",
-      zone: "Indore Central",
-    });
+    try {
+      setAddingStaff(true);
+      const payload = {
+        FullName: staffForm.FullName.trim(),
+        email: staffForm.email.trim(),
+        contact: staffForm.contact,
+        role: staffForm.role || "staff",
+        zone: staffForm.zone || "Indore Central",
+        password: staffForm.password,
+      };
+
+      const res = await handleAddStaff(payload);
+      if (res?.error || res?.success === false) {
+        throw new Error(res?.message || res?.error || "Failed to add staff member.");
+      }
+
+      showToast(`Staff member "${staffForm.FullName}" added successfully!`);
+      setShowAddStaffModal(false);
+      setStaffError("");
+      setStaffForm({
+        FullName: "",
+        email: "",
+        contact: "",
+        role: "staff",
+        zone: "",
+        password: "",
+      });
+    } catch (err) {
+      console.error("Failed to add staff:", err);
+      const errMsg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        "Failed to add staff member. Please check details.";
+      setStaffError(errMsg);
+      showToast(errMsg, "error");
+    } finally {
+      setAddingStaff(false);
+    }
   };
 
   return (
@@ -805,8 +862,7 @@ export default function AdminDashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
             {services.map(
               (srv) => (
-                console.log(services),
-                (
+              (
                   <div
                     key={srv.id}
                     className="bg-gradient-to-b from-[#0B1528]/95 to-[#0A1628]/95 hover:from-[#0E1A33] hover:to-[#0C1B35] border border-white/10 hover:border-cyan-400/50 rounded-2xl overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.45)] hover:shadow-[0_20px_50px_rgba(0,180,216,0.2)] transition-all duration-300 hover:-translate-y-1 sm:hover:-translate-y-1.5 flex flex-col justify-between group backdrop-blur-xl"
@@ -959,7 +1015,7 @@ export default function AdminDashboard() {
                     </span>
                   </div>
                   <p className="text-white/45 text-[11px] sm:text-xs mt-0.5">
-                    Live partner onboarding records from MongoDB
+                    Live partner onboarding records 
                   </p>
                 </div>
               </div>
@@ -1429,7 +1485,10 @@ export default function AdminDashboard() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowAddStaffModal(false)}
+                onClick={() => {
+                  setShowAddStaffModal(false);
+                  setStaffError("");
+                }}
                 className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
               >
                 <CloseIcon className="w-4 h-4" />
@@ -1440,6 +1499,25 @@ export default function AdminDashboard() {
               onSubmit={onAddStaffSubmit}
               className="p-4 sm:p-6 space-y-3.5 sm:space-y-4"
             >
+              {/* Inline Error Banner */}
+              {staffError && (
+                <div className="p-3 sm:p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs flex items-start gap-2.5 animate-fadeIn">
+                  <span className="text-base leading-none shrink-0">⚠️</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-bold text-rose-200">Unable to Add Staff</p>
+                    <p className="mt-0.5 text-rose-300/90 text-[11px] leading-relaxed break-words">{staffError}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStaffError("")}
+                    className="text-rose-400 hover:text-rose-200 text-xs font-bold shrink-0 cursor-pointer p-0.5"
+                    title="Dismiss"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
               <div>
                 <label className="block text-[11px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mb-1.5 font-['Plus_Jakarta_Sans',sans-serif]">
                   Full Name *
@@ -1448,26 +1526,11 @@ export default function AdminDashboard() {
                   type="text"
                   required
                   placeholder="e.g. Anand Verma"
-                  value={staffForm.name}
-                  onChange={(e) =>
-                    setStaffForm({ ...staffForm, name: e.target.value })
-                  }
-                  className="w-full bg-[#101C30]/80 border border-white/10 rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-white text-xs sm:text-sm placeholder-white/25 focus:outline-none focus:border-cyan-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mb-1.5 font-['Plus_Jakarta_Sans',sans-serif]">
-                  Phone Number *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="+91 98765 43210"
-                  value={staffForm.phone}
-                  onChange={(e) =>
-                    setStaffForm({ ...staffForm, phone: e.target.value })
-                  }
+                  value={staffForm.FullName}
+                  onChange={(e) => {
+                    setStaffError("");
+                    setStaffForm({ ...staffForm, FullName: e.target.value });
+                  }}
                   className="w-full bg-[#101C30]/80 border border-white/10 rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-white text-xs sm:text-sm placeholder-white/25 focus:outline-none focus:border-cyan-400"
                 />
               </div>
@@ -1475,51 +1538,131 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mb-1.5 font-['Plus_Jakarta_Sans',sans-serif]">
-                    Role
+                    Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="e.g. anand@frrf.com"
+                    value={staffForm.email}
+                    onChange={(e) => {
+                      setStaffError("");
+                      setStaffForm({ ...staffForm, email: e.target.value });
+                    }}
+                    className="w-full bg-[#101C30]/80 border border-white/10 rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-white text-xs sm:text-sm placeholder-white/25 focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mb-1.5 font-['Plus_Jakarta_Sans',sans-serif]">
+                    Contact Number *
+                  </label>
+                 <PhoneInput
+                 country={"in"}
+                    value={staffForm.contact}
+                    onChange={handlePhoneChange}
+                    inputProps={{ name: "phone", id: "phone", required: true, placeholder: "98765 43210" }}
+                    containerClass="!w-full"
+                    inputClass="!w-full !bg-white/5 !border !border-white/12 !rounded-xl !pl-14 !pr-4 !py-3 !text-sm !text-white !placeholder-white/25 hover:!border-white/20 focus:!border-cyan-500/60 focus:!ring-1 focus:!ring-cyan-500/30 !transition-all !duration-200"
+                    buttonClass="!bg-white/5 !border !border-white/12 !border-r-0 !rounded-l-xl hover:!bg-white/10"
+                    dropdownClass="!bg-[#0c1a2e] !border !border-white/15 !text-white !rounded-xl !mt-1 !shadow-2xl max-w-[280px] sm:max-w-none"
+                    searchClass="!bg-[#070e1a] !border !border-white/10 !text-white !rounded-lg !px-3 !py-2 !text-sm"
+                    enableSearch>
+
+                 </PhoneInput>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mb-1.5 font-['Plus_Jakarta_Sans',sans-serif]">
+                    Role *
                   </label>
                   <select
                     value={staffForm.role}
-                    onChange={(e) =>
-                      setStaffForm({ ...staffForm, role: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setStaffError("");
+                      setStaffForm({ ...staffForm, role: e.target.value });
+                    }}
                     className="w-full bg-[#101C30] border border-white/10 rounded-xl px-3 sm:px-3.5 py-2.5 sm:py-3 text-white text-xs sm:text-sm focus:outline-none focus:border-cyan-400"
                   >
-                    <option value="Lead Plumber">Lead Plumber</option>
-                    <option value="Technician">Technician</option>
-                    <option value="Emergency SOS Specialist">
-                      Emergency SOS
-                    </option>
-                    <option value="Field Dispatcher">Field Dispatcher</option>
+                    <option value="staff">Staff Member</option>
+                    <option value="supervisor">Field Supervisor</option>
+                    <option value="support">Customer Support</option>
+                    <option value="admin">Operations Admin</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mb-1.5 font-['Plus_Jakarta_Sans',sans-serif]">
-                    Assigned Zone
+                    Assigned Zone *
                   </label>
                   <input
                     type="text"
+                    required
+                    placeholder="e.g. Indore Central"
                     value={staffForm.zone}
-                    onChange={(e) =>
-                      setStaffForm({ ...staffForm, zone: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setStaffError("");
+                      setStaffForm({ ...staffForm, zone: e.target.value });
+                    }}
                     className="w-full bg-[#101C30]/80 border border-white/10 rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-white text-xs sm:text-sm focus:outline-none focus:border-cyan-400"
                   />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mb-1.5 font-['Plus_Jakarta_Sans',sans-serif]">
+                  Password *
+                </label>
+                <div className="relative">
+                  <input
+                    type={showStaffPassword ? "text" : "password"}
+                    required
+                    placeholder="Create staff login password (min 6 chars)"
+                    value={staffForm.password}
+                    onChange={(e) => {
+                      setStaffError("");
+                      setStaffForm({ ...staffForm, password: e.target.value });
+                    }}
+                    className="w-full bg-[#101C30]/80 border border-white/10 rounded-xl pl-3.5 pr-11 py-2.5 sm:py-3 text-white text-xs sm:text-sm placeholder-white/25 focus:outline-none focus:border-cyan-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowStaffPassword((prev) => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-cyan-400 p-1.5 transition-colors cursor-pointer flex items-center justify-center rounded-lg"
+                    title={showStaffPassword ? "Hide password" : "Show password"}
+                    tabIndex={-1}
+                  >
+                    {showStaffPassword ? (
+                      <svg className="w-4 h-4 sm:w-4.5 sm:h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                      </svg>
+                    ) : (
+                      <svg className="w-4 h-4 sm:w-4.5 sm:h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                    )}
+                  </button>
                 </div>
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2.5 sm:gap-3">
                 <button
                   type="button"
-                  onClick={() => setShowAddStaffModal(false)}
+                  onClick={() => {
+                    setShowAddStaffModal(false);
+                    setStaffError("");
+                  }}
                   className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 text-xs font-semibold cursor-pointer text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 text-white font-['Plus_Jakarta_Sans',sans-serif] font-bold text-xs sm:text-sm shadow-[0_0_20px_rgba(255,107,53,0.38)] cursor-pointer text-center"
+                  disabled={addingStaff}
+                  className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 text-white font-['Plus_Jakarta_Sans',sans-serif] font-bold text-xs sm:text-sm shadow-[0_0_20px_rgba(255,107,53,0.38)] cursor-pointer text-center disabled:opacity-50"
                 >
-                  Confirm & Add Staff
+                  {addingStaff ? "Adding Staff..." : "Confirm & Add Staff"}
                 </button>
               </div>
             </form>

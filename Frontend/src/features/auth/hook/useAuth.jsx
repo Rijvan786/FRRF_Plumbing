@@ -1,14 +1,18 @@
 
 import {useDispatch}  from "react-redux"
 import { setError, setLoading, setUser } from "../state/auth.slice"
-import { ForgetMail, ForgetPassword, GetMe, Login, Logout, Register, ResendMail, EditCustomerProfile } from "../service/auth.api.jsx"
-import { useEffect } from "react"
-import { useToast } from "../component/ToastPopup.jsx"
+import { ForgetMail,
+         ForgetPassword,
+         GetMe, Login,
+         Logout,
+         Register,
+         ResendMail,
+         EditCustomerProfile } from "../service/auth.api.jsx"
+
 
 export  function useAuth(){
 
     const dispatch=useDispatch()
-    const { showToast } = useToast()
 
 const handleRegister=async({FullName,email,contact, isVerifiedTech,experienceYears,
      role,password,OrderId,AddressId})=>{

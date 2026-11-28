@@ -19,7 +19,7 @@ export async function Register({FullName,email,contact,city,
       }
 
 
-export async function Login({FullName,email,  password,OrderId,AddressId}){
+export async function Login({FullName,email,password,OrderId,AddressId}){
   
     const  response=await api.post("/login",{email, FullName, password,OrderId,AddressId})
 

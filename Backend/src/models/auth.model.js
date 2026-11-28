@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import AddressSchema from "./address.model.js";
 
 const userSchema = new mongoose.Schema({
-    FullName:{
+     FullName:{
       type: String,
       required: true,
       },
@@ -16,6 +16,9 @@ const userSchema = new mongoose.Schema({
       type: String,
       // required: true,
     },
+    zone:{
+      type:String,
+       },
    
    
     password:{
@@ -27,7 +30,7 @@ const userSchema = new mongoose.Schema({
     },
     role: {
       type:  String,
-      enum: ["customer", "technician","admin"],
+      enum: ["customer", "technician","admin","staff"],
       default: "customer", 
     },
 

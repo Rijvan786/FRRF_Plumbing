@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { AuthenticateAdmin, AuthenticateUser } from "../middleware/auth.middleware.js";
-import { CreateServiceController, EditServiceController, GetAllServicesController, GetVerifiedTechniciansController,GetUnVerifiedTechniciansController, VerifyTechnicianController, RemoveServiceController } from "../controller/admin.controller.js";
+import { CreateServiceController, EditServiceController, GetAllServicesController, GetVerifiedTechniciansController,GetUnVerifiedTechniciansController, VerifyTechnicianController, RemoveServiceController, AddStaffController } from "../controller/admin.controller.js";
 import multer from "multer" 
 import { CreateServiceValidation } from "../validator/createservice.validator.js";
 const router= Router()
@@ -22,6 +22,8 @@ router.get("/getUnVerifiedTechnicians",AuthenticateUser,AuthenticateAdmin,GetUnV
 router.put("/EditService",AuthenticateAdmin,AuthenticateUser,upload.array("Images",7),EditServiceController)
 
 router.delete("/RemoveService",AuthenticateAdmin,AuthenticateUser,RemoveServiceController)
+
+router.post("/AddStaff",AuthenticateUser,AuthenticateAdmin,AddStaffController)
 export default router 
 
                                                 

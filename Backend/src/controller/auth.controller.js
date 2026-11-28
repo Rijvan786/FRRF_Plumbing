@@ -103,6 +103,7 @@ console.log(contact);
             $or: [
                 {FullName:FullName},
                 { email: email },
+                
                 { contact: ValidContact },
            
             ]
@@ -357,36 +358,43 @@ export async function EmailVerification(req, res) {
 // ──────────────────────────────────────────────────────────────────────────
 function verificationPage(type, name = "User", role = "customer") {
   const isTechnician = role === "technician";
+  const isStaff = ["staff", "supervisor", "support", "admin"].includes(role);
   const firstName = name
     ? name.split(" ")[0]
     : isTechnician
       ? "Partner"
-      : "Customer";
+      : isStaff
+        ? "Staff Member"
+        : "Customer";
 
   const frontendUrl = process.env.FRONTEND_URL || "https://frpf-plumbing.onrender.com";
   const logoUrl = "https://ik.imagekit.io/Rizwan786/FRRF_Plumbing_Services/frrf-logo.png";
 
   const configs = {
     success: {
-      badge: "Email Successfully Verified · Account Active",
+      badge: isStaff ? "Staff Account Verified · Operations Ready" : "Email Successfully Verified · Account Active",
       badgeExtra: "Work 1st Policy",
-      headlinePrefix: isTechnician ? "Welcome Certified" : "Your Trusted",
-      headlineAccent: isTechnician ? "Plumbing Partner" : "Plumbing Experts",
+      headlinePrefix: isTechnician ? "Welcome Certified" : isStaff ? "Welcome Official" : "Your Trusted",
+      headlineAccent: isTechnician ? "Plumbing Partner" : isStaff ? "Staff Team Member" : "Plumbing Experts",
       subtitle: isTechnician
         ? `Welcome aboard, ${firstName}! Your technician account is 100% verified. You are now authorized to accept emergency dispatch requests in your pin code.`
-        : `Welcome aboard, ${firstName}! Fast, Reliable & Affordable Plumbing Services at Your Doorstep. Certified master technicians for rapid residential & commercial repair.`,
-      primaryAction: isTechnician ? "Open Partner Dashboard →" : "Book a Plumber Now →",
-      primaryUrl: isTechnician ? `${frontendUrl}/technician/Technician-register` : `${frontendUrl}/booking`,
+        : isStaff
+          ? `Welcome aboard, ${firstName}! Your staff account has been successfully verified. You now have authorized access to internal operations.`
+          : `Welcome aboard, ${firstName}! Fast, Reliable & Affordable Plumbing Services at Your Doorstep. Certified master technicians for rapid residential & commercial repair.`,
+      primaryAction: isTechnician ? "Open Partner Dashboard →" : isStaff ? "Login to Staff Portal →" : "Book a Plumber Now →",
+      primaryUrl: isTechnician ? `${frontendUrl}/technician/Technician-register` : isStaff ? `${frontendUrl}/customer/login` : `${frontendUrl}/booking`,
       confetti: true,
     },
     already: {
-      badge: "Account Already Active · Verified",
+      badge: isStaff ? "Staff Account Verified · Active" : "Account Already Active · Verified",
       badgeExtra: "Work 1st Policy",
       headlinePrefix: "Your Account is",
       headlineAccent: "Verified & Ready",
-      subtitle: `Welcome back, ${firstName}! Your profile is fully active. Fast, reliable & affordable plumbing services at your doorstep with certified technicians.`,
-      primaryAction: "Book a Plumber Now →",
-      primaryUrl: `${frontendUrl}/customer/booking`,
+      subtitle: isStaff
+        ? `Welcome back, ${firstName}! Your staff credentials and account are fully verified and active. You can log in anytime.`
+        : `Welcome back, ${firstName}! Your profile is fully active. Fast, reliable & affordable plumbing services at your doorstep with certified technicians.`,
+      primaryAction: isStaff ? "Login to Staff Portal →" : "Book a Plumber Now →",
+      primaryUrl: isStaff ? `${frontendUrl}/customer/login` : `${frontendUrl}/customer/booking`,
       confetti: false,
     },
     expired: {

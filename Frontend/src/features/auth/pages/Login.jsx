@@ -142,7 +142,7 @@ export default function Login() {
           setCooldown(60); // 1 minute cooldown
 
           navigate("/customer#services");
-        } else if (res?.user.role == "admin") {
+        } else if (res?.user.role == "admin" ||res?.user.role == "staff" ) {
           navigate("/admin/Admin-Dashboard");
         } else if (res?.user.role == "technician") {
           navigate("/technician/Technician-Dashboard");

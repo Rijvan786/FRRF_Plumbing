@@ -36,7 +36,7 @@ export const RegisterTechnicianController = async (req, res) => {
     }
 
     const isExist = await UserModel.findOne({
-      $or: [{ email: email }, { contact: ValidContact }],
+      $or: [{ email: email },{FullName:FullName}, { contact: ValidContact }],
     });
 
     if (isExist) {
@@ -44,6 +44,7 @@ export const RegisterTechnicianController = async (req, res) => {
         message: `User ${
           isExist.email === email
             ? "email is already registered"
+            :isExist.FullName === FullName?` Name is All ready Registered`
             : "contact is already registered"
         }`,
       });
@@ -75,7 +76,7 @@ export const RegisterTechnicianController = async (req, res) => {
     // ── Generate verification link & email template ──
     const verifyToken = jwt.sign(
       { email: user.email },
-      Config.JWT_SECRET || "default_jwt_secret",
+      Config.JWT_SECRET ,
       { expiresIn: "7d" }
     );
 

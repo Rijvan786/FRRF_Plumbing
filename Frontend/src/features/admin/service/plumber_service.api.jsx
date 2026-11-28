@@ -52,5 +52,12 @@ export async function RemoveService({ serviceId }) {
   return response.data;
 }
 
+export async function AddStaff(payload) {
+  console.log(payload);
+  const dataToSend = payload?.payload || payload;
+  const response = await api.post("/AddStaff", dataToSend);
+  return response.data || response;
+}
+
 
 export default api;

@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Form, useNavigate } from 'react-router-dom';
-import { usepulmberService } from '../hook/useplumberservice.jsx';
+import { usePlumberService } from '../hook/useplumberservice.jsx';
 import { useToast } from '../../auth/component/ToastPopup.jsx';
 import { current } from '@reduxjs/toolkit';
 
@@ -52,7 +52,7 @@ const QUICK_DURATIONS = ['30', '45', '60', '90', '120'];
 
 export default function CreateService({ isModal = false, onClose, onServiceCreated }) {
   const navigate = useNavigate();
-  const { handleCreateService, loadingAction } = usepulmberService();
+  const { handleCreateService, loadingAction } = usePlumberService();
   const { showToast } = useToast();
   const fileInputRef = useRef(null);
 

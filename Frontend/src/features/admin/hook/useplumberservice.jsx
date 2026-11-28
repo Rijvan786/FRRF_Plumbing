@@ -15,6 +15,7 @@ import {
   setUnVerifiedTechnicians,
 } from "../state/plumer_service.slice.jsx";
 import {
+  AddStaff,
   CreateService,
   EditService,
   GetallServices,
@@ -25,7 +26,7 @@ import {
   VerifyTechnician,
 } from "../service/plumber_service.api.jsx";
 
-export function usepulmberService() {
+export function usePlumberService() {
   const dispatch = useDispatch();
   const [loadingAction, setLoadingAction] = useState(false);
 
@@ -262,6 +263,16 @@ export function usepulmberService() {
     }
   };
 
+  const handleAddStaff=async(payload)=>{
+    try {
+      const data=await AddStaff(payload)
+      return data
+    } catch (error) {
+      console.log("Error in handleAddStaff",error);
+      throw error;
+    }
+  }
+
   return {
     handleCreateService,
     handleGetVerifiedTechnician,
@@ -277,8 +288,8 @@ export function usepulmberService() {
     unVerifiedTechnicians,
     reduxLoading,
     reduxError,
+    handleAddStaff
   };
 }
 
-export const usePlumberService = usepulmberService;
-export default usepulmberService;
+

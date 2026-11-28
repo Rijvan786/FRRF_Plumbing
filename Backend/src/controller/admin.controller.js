@@ -2,7 +2,11 @@ import UserModel from "../models/auth.model.js"
 import ServiceModel from "../models/Service.model.js"
 import TechnicianProfileModel from "../models/Technicianprofile.model.js"
 import { uploadFile } from "../service/storage.service.js"
-
+import { validatedAndFormate } from "../validator/contact.validator.js"
+import {SendMailDynamicContent} from "../service/email.service.js"
+import { staffWelcomeEmail } from "../utils/emailTemplates.js";
+import jwt from "jsonwebtoken";
+import { Config } from "../config/config.js";
 
 
 export async function   CreateServiceController(req,res){
@@ -180,3 +184,79 @@ export async function  RemoveServiceController(req,res){
   }
 }
 
+export async function AddStaffController(req,res){
+  try {
+    const {FullName,email,contact,role,zone,password} =  req.body;
+    
+    console.log("Admin Attempt to add staff",FullName,email,contact,role,password,zone);
+
+    const validContact=await validatedAndFormate(contact)
+    if(!validContact){
+      return res.status(400).json({
+        message:"Contact Number is not valid"
+      })
+    }
+
+    const isExistUser=await UserModel.findOne(
+     {
+      $or:[ {FullName:FullName},
+      {email:email},
+      {contact:validContact}
+    ]
+     }
+    )
+  if(isExistUser){
+    return res.status(400).json({
+      message:`User ${isExistUser.email === email?' email is All ready register':isExistUser.contact === validContact?"Contact is all ready register":"Name is All ready Register"}`
+    })
+  }
+    
+  const staff=await UserModel.create({
+  FullName,
+  email,
+  contact:validContact,
+  role,
+  zone,
+  password,
+  })
+
+  // Generate email-verification token (7d)
+  const verifyToken = jwt.sign({ email: staff.email }, Config.JWT_SECRET, {
+    expiresIn: "7d",
+  });
+
+  const baseUrl = process.env.BASE_URL || "https://frpf-plumbing.onrender.com";
+  const verifyUrl = `${baseUrl}/api/auth/verify-email?token=${verifyToken}`;
+
+  await SendMailDynamicContent({
+    subject:"Verify your email from as a staff",
+    subject_line:"Verify your email from as a staff",
+    email:staff.email,
+    html: staffWelcomeEmail({
+      FullName: staff.FullName,
+      email: staff.email,
+      contact: staff.contact,
+      role: staff.role,
+      zone: staff.zone,
+      password: password,
+      verifyUrl,
+    }),
+  })
+
+  res.status(201).json({
+    message:"Staff add successfully",
+    staff
+  })
+
+    
+  }
+   catch (error) {
+    
+    console.log(error,"Error in Add Employee Controller")
+
+    res.status(500).json({
+      message:"Internal Server Error",
+      error: error?.message || error
+    })
+  }
+}

@@ -20,7 +20,7 @@ app.use(morgan("dev"));
 app.use(cookieParser());
 
 app.use(cors({
-  origin: ["https://frpf-plumbing.onrender.com", "http://localhost:5173"],
+  origin: ["https://frpf-plumbing.onrender.com"],
   credentials: true,
 }));
 
@@ -34,7 +34,8 @@ app.use("/api/order", OrderRouter)
 passport.use(new GoogleStrategy({
   clientID: Config.GOOGLE_CLIENT_ID2,
   clientSecret: Config.GOOGLE_CLIENT_SECRET2,
-  callbackURL: "https://frpf-plumbing.onrender.com/api/auth/google/callback",
+  callbackURL:"https://frpf-plumbing.onrender.com/api/auth/google/callback"
+
 },
 (_, __, profile, done) => {
   return done(null, profile); 

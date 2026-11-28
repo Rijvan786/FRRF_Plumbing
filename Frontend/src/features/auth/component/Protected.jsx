@@ -18,7 +18,7 @@ const user=useSelector(state=>state.auth.User)
         
        }
 
-       if(User?.role ==="admin"){
+       if(User?.role ==="admin" || User?.role === "staff"){
         navigate("/admin/Admin-Dashboard")
         return;
        }
