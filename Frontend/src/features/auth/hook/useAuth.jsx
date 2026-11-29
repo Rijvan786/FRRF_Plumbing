@@ -165,6 +165,7 @@ const handleGetME=async ()=>{
         dispatch(setLoading(true))
         const data=await GetMe() 
           dispatch(setUser(data.user))
+          console.log(data.user);
           return data.user
       
     } catch (error) {
